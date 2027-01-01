@@ -10,13 +10,13 @@ const QUESTIONS = `Three different questions can hide behind one percentage:
 export const PROMPTS = {
   headline: ({ frame, headline }) => ({ system: `You read newspaper headlines for a checking desk. Say exactly what the headline claims. Do not judge whether it is true.
 ${QUESTIONS}
-Reply with JSON: {"reasoning": string, "claims": [{"quote": string, "measure": "use"|"output"|"rate", "place": place id or "all", "place_assumed": boolean, "way": "down"|"up"|"same"|null, "percent": number|null, "amount": number|null, "levels": number[], "how": "exact"|"about"|"min"|"max", "negated": boolean}], "other": [{"quote": string, "why": string}]}
+Reply with JSON: {"reasoning": string, "claims": [{"quote": string, "measure": "use"|"output"|"rate", "place": place id or "all" or "each", "place_assumed": boolean, "way": "down"|"up"|"same"|null, "percent": number|null, "amount": number|null, "before": number|null, "after": number|null, "how": "exact"|"about"|"min"|"max"|"over"|"under", "negated": boolean}], "other": [{"quote": string, "why": string}]}
 - One claim per question and place. "East used less per metre but more in total" is two claims.
-- place: the id of the one place it names, otherwise "all". place_assumed is true when it names no place and does not say "all", "both" or "across".
-- amount: a difference in units ("1,000 litres less"). levels: amounts for a period ("down to 6,000 litres"). Copy numbers from the headline only. Never calculate one. "Halved" is percent 50.
-- how: "about" for nearly or around, "min" for more than or at least, "max" for up to or less than.
+- place: the id of the one place it names. "each" if it says something about every place separately ("each mill", "both mills cut"). Otherwise "all", meaning the company total. place_assumed is true when it names no place and does not say "all", "both" or "across".
+- amount: a difference in units ("1,000 litres less"). before and after: the amount in the earlier and the later period ("from 5,000 to 6,000 litres"). An amount with no period is after. Copy numbers from the headline only. Never calculate one. "Halved" is percent 50.
+- how: "about" for nearly or around, "min" for at least, "over" for more than, "max" for up to, "under" for less than.
 - negated: true for "did not cut".
-- other: phrases that totals and rates for two periods cannot show, such as causes, predictions, comparisons with rivals or benefits to nature. why is one short plain sentence.
+- other: every phrase that totals and rates for two periods cannot show: causes, predictions, comparisons between places or with rivals, costs, other materials, who confirmed it, awards, benefits to nature. If the headline is only about such things, claims is []. why is one short plain sentence.
 ${DATA}`, user: `Case: ${JSON.stringify(frame)}\nHeadline: """${headline}"""`, temperature: 0 }),
 
   stories: ({ frame, stories, origins }) => ({ system: `You trace where news stories got a number. Do not judge whether it is true.

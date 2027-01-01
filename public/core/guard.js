@@ -15,20 +15,19 @@ export function cleanReading(c, headline, out) {
   const claims = [];
   for (const x of out.claims.slice(0, 6)) {
     if (!x) return null;
-    const place = x.place === 'all' || c.places.some(p => p.id === x.place) ? x.place : null;
-    if (!place || !['use', 'output', 'rate'].includes(x.measure)) return null;
-    const percent = n(x.percent), amount = n(x.amount), levels = (Array.isArray(x.levels) ? x.levels : []).map(n).filter(v => v !== null);
-    if ([percent, amount, ...levels].some(v => v !== null && (v < 0 || !hasNumber(headline, v)))) return null;
-    const claim = { quote: text(x.quote) || headline, measure: x.measure, place, way: ['down', 'up', 'same'].includes(x.way) ? x.way : null, percent, amount, levels, how: ['about', 'min', 'max'].includes(x.how) ? x.how : 'exact' };
-    if (x.negated === true) claim.not = true;
-    if (x.place_assumed === true && place === 'all') claim.assumed = true;
-    if (claim.way || percent !== null || amount !== null || levels.length) claims.push(claim);
+    const places = x.place === 'each' ? c.places.map(p => p.id) : x.place === 'all' || c.places.some(p => p.id === x.place) ? [x.place] : [];
+    if (!places.length || !['use', 'output', 'rate'].includes(x.measure)) return null;
+    const percent = n(x.percent), amount = n(x.amount), before = n(x.before), after = n(x.after), way = ['down', 'up', 'same'].includes(x.way) ? x.way : null;
+    if ([percent, amount, before, after].some(v => v !== null && (v < 0 || !hasNumber(headline, v)))) return null;
+    if (percent !== null && !way) return null;
+    if (!way && amount === null && before === null && after === null) continue;
+    for (const place of places) claims.push({ quote: text(x.quote) || headline, measure: x.measure, place, way, percent, amount, before, after, how: ['about', 'min', 'max', 'over', 'under'].includes(x.how) ? x.how : 'exact', ...(x.negated === true && { not: true }), ...(x.place_assumed === true && place === 'all' && { assumed: true }) });
   }
-  // The AI may not drop a percentage that is plainly in the headline.
-  for (const m of headline.matchAll(/(\d+(?:\.\d+)?)\s*(%|per ?cent)/gi)) if (!claims.some(x => x.percent === Number(m[1]))) return null;
   const other = (Array.isArray(out.other) ? out.other : []).map(o => ({ quote: text(o?.quote), why: text(o?.why) || 'The records do not cover this.' })).filter(o => o.quote && headline.toLowerCase().includes(o.quote.toLowerCase())).slice(0, 4);
+  // Nor may it drop a percentage without saying why.
+  for (const m of headline.matchAll(/(\d+(?:\.\d+)?)\s*(%|per ?cent)/gi)) if (!claims.some(x => x.percent === Number(m[1])) && !other.some(o => o.quote.includes(m[1]))) return null;
   // Phrases the word rules know the records cannot show are always flagged.
-  for (const o of [...readHeadline(c, headline).other.filter(o => !/^[\d,.]+$/.test(o.quote)), ...loose(headline, claims)]) if (!other.some(x => o.quote.toLowerCase().includes(x.quote.toLowerCase()) || x.quote.toLowerCase().includes(o.quote.toLowerCase()))) other.push(o);
+  for (const o of [...readHeadline(c, headline).other.filter(o => !o.soft && !/^[\d,.]+$/.test(o.quote)), ...loose(headline, claims)]) if (!other.some(x => o.quote.toLowerCase().includes(x.quote.toLowerCase()) || x.quote.toLowerCase().includes(o.quote.toLowerCase()))) other.push(o);
   return { claims, other };
 }
 

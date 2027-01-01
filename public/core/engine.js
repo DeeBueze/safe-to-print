@@ -3,7 +3,8 @@
 // A claim is a question plus an answer:
 //   measure: 'use' (total water) | 'output' (total cloth) | 'rate' (water per metre)
 //   place:   a place id, or 'all'
-//   way:     'down' | 'up' | 'same' | null, with percent, amount or levels if stated
+//   way:     'down' | 'up' | 'same' | null, with percent, amount (a difference in
+//            units), before and after (the amount in each period) if stated
 // Two claims with the same percentage can be different questions. Keeping the
 // question attached to the number is what this project is about.
 export const fmt = n => (Math.round(n * 100) / 100).toLocaleString('en-GB');
@@ -45,14 +46,16 @@ function fits(stated, real, how) {
   if (how === 'about') return Math.abs(real - stated) <= Math.max(slack, stated * 0.1);
   if (how === 'min') return real >= stated - 1e-9;
   if (how === 'max') return real <= stated + 1e-9;
+  if (how === 'over') return real > stated + 1e-9;
+  if (how === 'under') return real < stated - 1e-9;
   return Math.abs(real - stated) <= slack;
 }
 
 // The lowest and highest change still possible, whatever the missing readings say,
 // compared with the changes the claim would allow. Returns 'wrong' if they never
 // meet, 'true' if every possible change fits, and null if it could go either way.
-function settled({ known, gap, missing }, { measure: m, way, percent = null, amount = null, levels = [], how }) {
-  if (!way || amount !== null || levels.length || missing.some(x => !x.place)) return null;
+function settled({ known, gap, missing }, { measure: m, way, percent = null, amount = null, before = null, after = null, how }) {
+  if (!way || amount !== null || before !== null || after !== null || missing.some(x => !x.place)) return null;
   const low = (w, t) => known[w][t], high = (w, t) => gap[w][t] ? Infinity : known[w][t];
   const range = t => m === 'rate' ? [low('use', t) / high('output', t), high('use', t) / low('output', t)] : [low(m, t), high(m, t)];
   const [a0, a1] = range(0), [b0, b1] = range(1), lo = a1 > 0 ? b0 / a1 * 100 - 100 : NaN, hi = a0 > 0 ? b1 / a0 * 100 - 100 : Infinity;
@@ -63,7 +66,7 @@ function settled({ known, gap, missing }, { measure: m, way, percent = null, amo
   if (far <= e) return 'wrong';
   if (percent === null) return near0 > e ? 'true' : null;
   const slack = 0.5 * 10 ** -(String(percent).split('.')[1] || '').length + e, wide = Math.max(slack, percent * 0.1);
-  const [from, to] = how === 'min' ? [percent - e, Infinity] : how === 'max' ? [0, percent + e] : how === 'about' ? [percent - wide, percent + wide] : [percent - slack, percent + slack];
+  const [from, to] = how === 'min' || how === 'over' ? [percent - e, Infinity] : how === 'max' || how === 'under' ? [0, percent + e] : how === 'about' ? [percent - wide, percent + wide] : [percent - slack, percent + slack];
   if (far < from || near0 > to) return 'wrong';
   return near0 > e && near0 >= from && far <= to ? 'true' : null;
 }
@@ -83,7 +86,7 @@ const join = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and 
 
 // One claim against the records: 'true', 'wrong' or 'unknown', with the reason.
 export function judge(c, step, claim) {
-  const r = measure(c, step, claim), { measure: m, place, way, percent = null, amount = null, levels = [], how = 'exact' } = claim;
+  const r = measure(c, step, claim), { measure: m, place, way, percent = null, amount = null, before = null, after = null, how = 'exact' } = claim;
   const out = (verdict, why) => ({ claim, verdict, why, used: r.used, missing: r.missing, change: r.change });
   const flip = v => claim.not ? { true: 'wrong', wrong: 'true' }[v] || v : v;
   if (r.zero) return out('unknown', 'The first reading is zero, so there is no percentage to work out.');
@@ -98,7 +101,7 @@ export function judge(c, step, claim) {
     return out('unknown', `The records do not show this yet. You still need ${need}.${hint}`);
   }
   const real = moved(c, place, m, r), w = wayOf(r.change);
-  if (levels.length && !levels.every(v => r.levels.some(l => near(l, v) || fits(v, l, 'exact')))) return out(flip('wrong'), real);
+  if ([before, after].some((v, t) => v !== null && !near(r.levels[t], v) && !fits(v, r.levels[t], how === 'about' ? how : 'exact'))) return out(flip('wrong'), real);
   if (way && way !== w) return out(flip('wrong'), real);
   if (percent !== null && !fits(percent, Math.abs(r.change), how)) {
     const target = r.levels[0] * (1 + (way === 'up' ? 1 : -1) * percent / 100);
@@ -112,7 +115,10 @@ export function judge(c, step, claim) {
 // A true claim can still mislead. These are the facts a fair headline would add.
 function leftOut(c, step, claims) {
   const notes = [], said = (m, place) => claims.some(x => x.measure === m && x.place === place);
-  for (const { measure: m, place, way } of claims) {
+  for (const { measure: m, place, way: said1, percent, how } of claims) {
+    const r0 = measure(c, step, { measure: m, place }), way = said1 || (r0.ok ? wayOf(r0.change) : null);
+    // "Up to 40%" is true of 5%, but nobody reads it that way.
+    if (r0.ok && percent && ((['max', 'under'].includes(how) && Math.abs(r0.change) < percent / 2) || (['min', 'over'].includes(how) && Math.abs(r0.change) > percent * 2))) notes.push({ text: moved(c, place, m, r0) });
     const other = m === 'rate' ? 'use' : m === 'use' ? 'rate' : null;
     const check = (m2, p2) => {
       if (said(m2, p2)) return;
@@ -130,7 +136,7 @@ function leftOut(c, step, claims) {
 export function check(c, step, { claims, other = [] }) {
   const parts = claims.map(x => judge(c, step, x)), has = v => parts.some(p => p.verdict === v);
   const notes = parts.length && !has('wrong') && !has('unknown') ? leftOut(c, step, claims.filter(x => !x.not)) : [];
-  const verdict = !parts.length ? 'unread' : has('wrong') ? 'wrong' : has('unknown') ? 'unknown' : notes.length ? 'partial' : other.length ? 'extra' : 'true';
+  const verdict = !parts.length ? other.length ? 'extra' : 'unread' : has('wrong') ? 'wrong' : has('unknown') ? 'unknown' : notes.length ? 'partial' : other.length ? 'extra' : 'true';
   return { verdict, parts, notes, other, used: [...new Set(parts.flatMap(p => p.used))], missing: parts.flatMap(p => p.missing) };
 }
 

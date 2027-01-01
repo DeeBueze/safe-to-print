@@ -52,7 +52,7 @@ async function read(text, { quick = false, pressed = true } = {}) {
   const good = r.out && cleanReading(c, text, r.out);
   if (good) {
     reading = good; by = r.by;
-    const a = E.check(c, step, good).verdict, b = E.check(c, step, rules).verdict;
+    const a = E.check(c, step, good).verdict, b = E.check(c, step, { ...rules, other: rules.other.filter(o => !o.soft) }).verdict;
     if (rules.claims.length && a !== b) second = `A second reader, using simple word rules, would say “${SHORT[b]}”. Check that the line below is what the headline means.`;
   }
   draw(); health();

@@ -3,19 +3,21 @@
  "score": {
   "first": {
    "total": 24,
-   "rules": 23,
+   "rules": 22,
    "ai": null
   },
   "fresh": {
    "total": 16,
-   "rules": 12,
+   "rules": 11,
    "ai": null
   }
  },
  "missed": {
   "rules": [
+   "Water use at both Riverloom mills is down 5 per cent",
    "Less water for more cloth at East mill",
    "Riverloom trims water by a twentieth",
+   "East mill thirstier than ever: water up a fifth",
    "West mill reins in its water by 13%",
    "It takes 40% less water to make a metre of East mill's cloth",
    "Carbon cost of a Swiftlane parcel drops 21%"

@@ -3,6 +3,7 @@ import { CASES } from '../public/core/cases.js';
 import { check } from '../public/core/engine.js';
 import { readHeadline } from '../public/core/reader.js';
 import { buildCase, cleanReading, cleanStories, keepSafe } from '../public/core/guard.js';
+import { AWKWARD, LETTER } from '../bench/awkward.js';
 const r = CASES.riverloom, v = (t, step = 2) => check(r, step, readHeadline(r, t)).verdict;
 
 test('every number is accounted for, or the headline is not called safe', () => {
@@ -13,13 +14,19 @@ test('every number is accounted for, or the headline is not called safe', () => 
 test('near, at least and not', () => { assert.equal(v('West mill used about 13% less water'), 'true'); assert.equal(v('West mill used more than 20% less water'), 'wrong'); assert.equal(v('Riverloom did not cut water use by 40%'), 'true'); });
 test('a line with no claim is not safe', () => assert.equal(v('Riverloom opens its doors to visitors'), 'unread'));
 
-const good = { claims: [{ quote: 'x', measure: 'use', place: 'all', way: 'down', percent: 5, levels: [], how: 'exact' }], other: [] };
+test('headlines written to trick it', () => {
+  const off = AWKWARD.map(([h, ok]) => [h, ok, LETTER[v(h)]]).filter(([, ok, got]) => !ok.includes(got)); assert.deepEqual(off, []);
+});
+test('a headline with an unknown word is never called safe', () => { for (const w of ['allegedly', 'heroic', 'electricity', 'zorb']) assert.notEqual(v(`Riverloom used 5% less water ${w}`), 'true', w); });
+
+const good = { claims: [{ quote: 'x', measure: 'use', place: 'all', way: 'down', percent: 5, how: 'exact' }], other: [] };
 test('an AI reading is refused when it invents, drops or misplaces', () => {
   assert.ok(cleanReading(r, 'Riverloom used 5% less water', good));
   assert.equal(cleanReading(r, 'Riverloom used 40% less water', good), null); // wrong number
   assert.equal(cleanReading(r, 'Riverloom used 15% less water', good), null); // 5 is not 15
   assert.equal(cleanReading(r, 'Riverloom used 5% less water, East 20% more', good), null); // dropped a number
   assert.equal(cleanReading(r, 'Riverloom used 5% less water', { claims: [{ ...good.claims[0], place: 'north' }] }), null);
+  const each = cleanReading(r, 'Each mill used 5% less water', { claims: [{ ...good.claims[0], place: 'each' }] }); assert.deepEqual(each.claims.map(x => x.place), ['east', 'west']); assert.equal(check(r, 2, each).verdict, 'wrong');
   assert.equal(cleanReading(r, 'x', null), null); assert.equal(cleanReading(r, 'x', { claims: 'no' }), null);
   const extra = cleanReading(r, 'Riverloom used 5% less water because of a 2 day strike', good); assert.ok(extra.other.length); assert.equal(check(r, 2, extra).verdict, 'extra');
 });
