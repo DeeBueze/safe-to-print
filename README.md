@@ -143,7 +143,7 @@ No false claim was passed as true. The run was on the live version just before t
 | Lagos is the capital of Nigeria | Looks false | Right |
 | You must drink 8 glasses of water a day | Looks false | Right |
 | Nigeria's inflation rate fell to 15% in December 2025 | Reported from a good source | Right, after two fixes. First it objected to rounding 15.15%, then one paper's different figure made it look disputed |
-| Your attention span is now 8 seconds, shorter than a goldfish | Disputed, and not shown | Fair, after a fix. At first it found too few quotes |
+| Your attention span is now 8 seconds, shorter than a goldfish | Disputed, and not shown. On a later run, Looks false | Both are fair: two or more reports say no research backs it. The answer can shift between runs, because the search and the AI do not always pick the same lines |
 | Humans now have a shorter attention span than a goldfish | Disputed, and not shown | Fair, after a fix. At first a news headline passed as the original |
 | Nigeria will win the 2030 World Cup | Not enough to tell | Right, after two fixes. At first it took pages about qualifying as evidence |
 
