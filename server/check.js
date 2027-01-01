@@ -42,6 +42,10 @@ export async function check({ claim, sources }, tell, { ask, label, maySearch = 
   const pages = l => l.map(({ id, name, url, date, text }) => ({ id, name, site: url ? host(url) : 'pasted', ...(date && { date }), text })), trace = l => ask('origin', { headline, sources: pages(l) }).catch(() => null);
   tell({ doing: 'Following it back to where it started' });
   let list = listed(), from = await trace(list), again2 = null;
+  // Most pages about a figure credit someone. If the AI saw no credit at all, it is
+  // asked once more with the pages in another order.
+  const credits = f => (f?.sources || []).filter(s => s?.based_on?.quote).length;
+  if (list.length > 3 && from?.claim_type === 'measure' && !credits(from)) { const second = await trace([...list].reverse()); if (credits(second)) from = second; }
   // Everyone credits someone whose own page is not here? Go and look for that page.
   const gone = from?.claim_type === 'measure' ? missingIn(headline, list, from) : null;
   if (gone && maySearch()) {

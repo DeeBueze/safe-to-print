@@ -115,7 +115,7 @@ On Render: New, Web Service, choose this repository, and it reads `render.yaml`.
 - **Real claims**: the rules have tests (`test/real.test.js`, `test/web.test.js`), but live AI has only been tried on a handful of claims, listed below. That is not an accuracy score.
 - **Trick headlines** (`bench/awkward.js`): we wrote 89 headlines meant to fool the word rules, such as "each mill used less water" or "experts confirm". 40 first got a verdict we did not accept. We changed the rules so that a headline with a word they do not know is never called safe, then added 14 more. All 103 now get a fair verdict and run as tests. They were used to fix the rules, so they do not show how the rules do on headlines nobody has tried.
 
-- **Automatic tests**: 59, all passing. They cover the sums, the verdicts, invented quotes and numbers, hostile links, edited share links, usage limits and the question bar.
+- **Automatic tests**: 60, all passing. They cover the sums, the verdicts, invented quotes and numbers, hostile links, edited share links, usage limits and the question bar.
 
 ### Tried on the live site, with real AI and real pages (1 January 2027)
 
@@ -127,6 +127,7 @@ On Render: New, Web Service, choose this repository, and it reads `render.yaml`.
 | You must drink 8 glasses of water a day | Looks false | Right |
 | Nigeria's inflation rate fell to 15% in December 2025 | Reported from a good source | Right, after two fixes. First it objected to rounding 15.15%, then one paper's different figure made it look disputed |
 | Your attention span is now 8 seconds, shorter than a goldfish | Disputed, and not shown | Fair, after a fix. At first it found too few quotes |
+| Humans now have a shorter attention span than a goldfish | The original backs this | Wrong. A news headline passed as the original. Now a page must speak as the one who did the work. Not yet tried again live |
 | Nigeria will win the 2030 World Cup | Leaves out something important | Wrong. It should be "Not enough to tell". Fixed in the code, not yet tried again live |
 
 Each check took about 10 to 17 seconds. We also asked the question bar 14 questions on the live site. None of the answers was wrong, and one question it could have answered got "the reports do not say". That one now works.

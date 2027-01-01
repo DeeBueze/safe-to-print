@@ -51,6 +51,18 @@ function settle(first, relation) {
   if (relation === undefined) return first; const b = SECOND[relation];
   if (!b) return null; return first === b ? first : first === 'contradicts' || b === 'contradicts' ? null : 'narrower';
 }
+// The AI sometimes calls a news page the original because its headline matches the
+// claim. To count, a page must speak as the one who did it: in its own voice (not
+// inside a quotation), under its own name, as an official site, or as the body that
+// another page credits.
+const DID = 'found|find|measured|surveyed|studied|stud(?:y|ies)|research(?:ed)?|analy[sz]ed|analysis|asked|tested|interviewed|collected|recorded|examined|reviewed|survey|data|results|findings|report|trial|decided|announced?|announces|classified|classifies|published|publishes|released?|releases|conclude[ds]?|estimated?|estimates';
+const OFFICE = /(^|\.)(gov|int|mil)$|\.(gov|gob|gouv|go)\.[a-z]{2}$|(^|\.)(nhs\.uk|europa\.eu|un\.org)$/;
+function speaksForItself(s, name, credited) {
+  let host = ''; try { host = new URL(s.url).hostname; } catch { /* pasted text */ }
+  if (OFFICE.test(host) || credited.some(c => norm(c).length > 2 && (norm(c) === norm(name) || host.replace(/^www\./, '').split('.')[0] === norm(c).replace(/[^a-z0-9]/g, '')))) return true;
+  const own = norm(s.text).replace(/"[^"]{0,600}"/g, ' '), me = norm(name).replace(/[^a-z0-9 ]/g, '');
+  return new RegExp(`\\b(we|our)\\s+(?:\\w+\\s+){0,3}(${DID})\\b`).test(own) || (me.length > 2 && new RegExp(`\\b${me}\\s+(?:(?:has|have|today|also|scientists|researchers)\\s+){0,2}(${DID})\\b`).test(own));
+}
 // sources: [{ id, name, url, from, text }]. Anything the AI says that is not in the
 // text is thrown out here and counted.
 export function cleanTrace(headline, sources, out) {
@@ -66,6 +78,7 @@ export function cleanTrace(headline, sources, out) {
   // A figure in the headline that the AI passed over is shown as unchecked.
   for (const m of headline.matchAll(/[£$€₦]?\d[\d,.]*\d?\s*(?:%|per ?cent|million|billion|thousand)?/gi)) { const q = m[0].trim().replace(/[.,]$/, ''); if (!parts.some(p => holds(p.quote, q))) parts.push({ quote: q, number: null, how: 'exact', skipped: true }); }
 
+  const credited = [...said.values()].filter(a => a.based_on && holds(ids.get(a.id)?.text, str(a.based_on.quote)) && str(a.based_on.quote)).map(a => ({ by: a.id, name: ids.get(a.based_on.id) ? str(said.get(a.based_on.id)?.publisher, 70) || ids.get(a.based_on.id).name : str(a.based_on.name, 70) }));
   const cleaned = sources.map(x => {
     const a = said.get(x.id) || {}, s = { ...x, name: called(x, str(a.publisher, 50)) }, b = a.based_on && typeof a.based_on === 'object' ? a.based_on : null, r = a.replaced_by && typeof a.replaced_by === 'object' ? a.replaced_by : null;
     let kind = ['original', 'check'].includes(a.kind) ? a.kind : 'story', link = null, old = null;
@@ -75,6 +88,7 @@ export function cleanTrace(headline, sources, out) {
     }
     // Something that got its number from elsewhere is not the original, whatever the AI calls it.
     if (kind === 'original' && link && (ids.has(link.to) || !norm(s.name).includes(norm(link.to)))) kind = 'story';
+    if (kind === 'original' && !speaksForItself(s, s.name, credited.filter(c => c.by !== s.id).map(c => c.name))) kind = 'story';
     // Nor can the very article whose headline is being checked vouch for itself.
     if (kind === 'original' && s.asked) kind = 'story';
     if (r && ids.has(r.id) && r.id !== s.id && holds(ids.get(r.id).text, str(r.quote))) old = { by: r.id, quote: str(r.quote) };
