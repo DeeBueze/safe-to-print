@@ -16,11 +16,12 @@ export async function readHard(url) { const d = await crawl('scrape', { url, for
 const STOP = new Set('the a an of to in is are was were and or for on at by with from that this it as has have had be been will your you our we they their than now not says said new after into over can could just about more most'.split(' '));
 export const searchWords = claim => (claim.match(/[\p{L}\d][\p{L}\d.%'-]*/gu) || []).filter(w => !STOP.has(w.toLowerCase()) && w.length > 2 && !/^\d/.test(w)).slice(0, 6);
 // Returns pages with text where the search gives it, and only links where it does not.
-export async function find(claim, n) {
+export async function find(claim, n, exact = false) {
   if (canSearchWeb()) {
-    const d = await crawl('search', { query: `${claim.slice(0, 300)} original source study report`, limit: n, sources: [{ type: 'web' }], excludeDomains: ['youtube.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'pinterest.com'], scrapeOptions: { formats: [{ type: 'markdown' }], onlyMainContent: true }, timeout: 20000 }, 23000);
+    const d = await crawl('search', { query: exact ? claim.slice(0, 350) : `${claim.slice(0, 300)} original source study report`, limit: n, sources: [{ type: 'web' }], excludeDomains: ['youtube.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'pinterest.com'], scrapeOptions: { formats: [{ type: 'markdown' }], onlyMainContent: true }, timeout: 20000 }, 23000);
     return (d?.web || []).slice(0, n).map(x => ({ url: x.url, title: String(x.title || '').slice(0, 300), site: '', text: plain(x.markdown).slice(0, 6e4) }));
   }
+  if (exact) return []; // the free news index has no official pages
   const words = searchWords(claim); if (words.length < 2) return [];
   const r = await fetch(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(`${words.slice(0, 4).join(' ')} sourcelang:english`)}&mode=artlist&maxrecords=20&format=json&sort=hybridrel`, { signal: AbortSignal.timeout(9000) });
   const list = r.ok ? (await r.json().catch(() => ({}))).articles || [] : [], seen = new Set();

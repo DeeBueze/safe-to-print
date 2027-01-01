@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createServer } from 'node:http'; import { gzipSync } from 'node:zlib'; import { spawn } from 'node:child_process';
-import { goodUrl, isPublic, pageText, passages, readPage } from '../server/read.js'; import { check } from '../server/check.js'; import { seal, unseal } from '../server/share.js'; import { searchWords } from '../server/find.js';
+import { judge } from '../public/core/real.js'; import { goodUrl, isPublic, pageText, passages, readPage } from '../server/read.js'; import { check } from '../server/check.js'; import { seal, unseal } from '../server/share.js'; import { searchWords } from '../server/find.js';
 
 const any = () => true, para = 'Coffee drinkers slept twelve per cent less, the lab said on Monday in a long report. '.repeat(6);
 test('private and odd addresses are refused', () => {
@@ -23,16 +23,23 @@ test('page text leaves out menus and scripts, and odd pages stay quick', () => {
   assert.equal(p.title, 'Big & new'); assert.equal(p.site, 'The Paper'); assert.ok(!/Menu|var x|Ad\b|Foot/.test(p.text)); assert.match(p.text, /A < B’s — end/);
   const t0 = Date.now(); for (const bad of ['<script'.repeat(2e5), '<'.repeat(1e6), '<!--'.repeat(3e5), '<p>'.repeat(4e5), '<a '.repeat(4e5), '"articleBody":"'.repeat(1e5)]) pageText(bad); assert.ok(Date.now() - t0 < 4000, `${Date.now() - t0}`);
 });
-test('the AI gets the parts of a long page that matter', () => { const long = `${'Filler about gardens and trains.\n'.repeat(900)}The goldfish figure of 8 seconds came from Statistic Brain.\n${'More filler.\n'.repeat(900)}`, p = passages(long, 'Attention span is 8 seconds, less than a goldfish'); assert.ok(p.length <= 5000); assert.match(p, /Statistic Brain/); assert.deepEqual(searchWords('The bacon raises your cancer risk by 18%'), ['bacon', 'raises', 'cancer', 'risk']); });
+test('the AI gets the parts of a long page that matter', () => { const long = `${'Filler about gardens and trains.\n'.repeat(900)}The goldfish figure of 8 seconds came from Statistic Brain.\n${'More filler.\n'.repeat(900)}`, p = passages(long, 'Attention span is 8 seconds, less than a goldfish'); assert.ok(p.length <= 7000); assert.match(p, /Statistic Brain/); assert.deepEqual(searchWords('The bacon raises your cancer risk by 18%'), ['bacon', 'raises', 'cancer', 'risk']); });
 test('a shared link cannot be edited', () => { const f = { headline: 'x', parts: [] }, k = seal(f); assert.deepEqual(unseal(k), f); const [a, b] = k.split('.'); for (const bad of [`${a}A.${b}`, `${a}.${b.slice(1)}A`, a, '', '.', `${seal({ headline: 'y' }).split('.')[0]}.${b}`]) assert.equal(unseal(bad), null); });
 
-const ask = async (job, x) => ({ parts: [{ quote: x.headline }], sources: x.sources.map(s => ({ id: s.id, kind: 'story' })), evidence: [{ part: 0, source: x.sources[0].id, stance: 'supports', quote: x.sources[0].text.slice(0, 40) }] }), label = () => 'test AI';
+const ask = async (job, x) => job !== 'trace' ? {} : ({ parts: [{ quote: x.headline }], sources: x.sources.map(s => ({ id: s.id, kind: 'story' })), evidence: [{ part: 0, source: x.sources[0].id, stance: 'supports', quote: x.sources[0].text.slice(0, 40) }] }), label = () => 'test AI';
 test('one check from start to finish', async () => {
   const page = async u => { if (u.includes('dead')) throw Object.assign(new Error('the site refused to show it'), { plain: true }); return { url: u, title: 'Coffee costs you sleep | Daily Paper', site: '', text: para }; }, seen = [], tell = m => seen.push(m);
   const found = [{ url: 'https://www.one.com/a', text: para }, { url: 'https://two.com/b', text: para }, { url: 'http://127.0.0.1/x', text: para }];
   const r = await check({ claim: 'https://one.com/a', sources: [{ url: 'https://dead.com/' }, { name: 'Me', text: para }] }, tell, { ask, label, page, search: async () => found, hard: null });
   assert.equal(r.file.headline, 'Coffee costs you sleep'); assert.deepEqual(r.file.sources.map(s => [s.name, s.from]), [['one.com', 'link'], ['Me', 'paste'], ['two.com', 'search']]); assert.match(r.skipped[0], /dead\.com, because the site refused/); assert.ok(seen.some(m => m.failed)); assert.equal(r.file.by, 'test AI');
   await assert.rejects(check({ claim: 'x y z', sources: [] }, tell, { ask, label, page, search: async () => [], hard: null }), /found no pages/); await assert.rejects(check({ claim: 'https://dead.com/', sources: [] }, tell, { ask, label, page, search: async () => [], hard: null }), /Type the headline/);
+});
+test('it goes looking for the original that everyone credits', async () => {
+  const lab = 'The Lab studied 900 people. Coffee drinkers slept twelve per cent less. '.repeat(5), asked = [];
+  const think = async (job, x) => { if (job === 'origin') return { sources: x.sources.map(s => s.text.startsWith('The Lab studied') ? { id: s.id, publisher: 'The Lab', kind: 'original' } : { id: s.id, kind: 'story', based_on: { id: x.sources.find(o => o.text.startsWith('The Lab studied'))?.id, name: 'The Lab', quote: 'the lab said on Monday' } }) };
+    if (job === 'second') return { answers: x.pairs.map(p => ({ n: p.n, relation: 'same' })) }; const o = x.sources.find(s => s.text.startsWith('The Lab studied')); return { parts: [{ quote: x.headline }], evidence: [{ part: 0, source: o.id, stance: 'supports', quote: 'Coffee drinkers slept twelve per cent less' }] }; };
+  const r = await check({ claim: 'Coffee costs you sleep', sources: [] }, () => {}, { ask: think, label, page: null, hard: null, search: async (q, n, exact) => { asked.push(q); return exact ? [{ url: 'https://lab.org/study', text: lab }] : [{ url: 'https://one.com/a', text: para }, { url: 'https://two.com/b', text: para }]; } });
+  assert.equal(asked[1], 'The Lab Coffee costs you sleep'); assert.equal(judge(r.file).overall, 'backed'); assert.equal(judge(r.file).roots.length, 1); assert.equal(r.file.sources[2].name, 'The Lab');
 });
 test('the server: progress, sharing, limits and memory', async t => {
   const reply = { parts: [{ quote: 'Coffee costs you sleep' }], sources: [{ id: 's1', kind: 'original' }], evidence: [{ part: 0, source: 's1', stance: 'supports', quote: 'Coffee drinkers slept twelve per cent less' }] };

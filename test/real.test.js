@@ -51,3 +51,8 @@ test('the two real examples', () => {
   const [x, y] = [EXAMPLES.bacon.file, EXAMPLES.goldfish.file]; assert.equal(x.dropped + y.dropped, 0); assert.deepEqual(judge(x).parts.map(p => p.verdict), ['narrow', 'against']); assert.equal(sayInstead(x).ai, true);
   assert.deepEqual(judge(y).parts.map(p => p.verdict), ['doubt', 'repeated']); assert.equal(judge(y).roots.length, 1); assert.match(sayInstead(y).text, /^4 stories take this from Microsoft, which took it from Statistic Brain/);
 });
+test('a second reader must agree, and a contradiction needs both', () => {
+  const q = 'Coffee drinkers slept 12% less', go = (stance, relation) => run(claim, [study], { ...base, evidence: [E(0, 'lab', stance, q, { number: 12 })], answers: [{ n: 0, relation }] }).j.overall;
+  assert.equal(go('supports', 'same'), 'backed'); assert.equal(go('supports', 'narrower'), 'narrow'); assert.equal(go('narrower', 'same'), 'narrow'); assert.equal(go('contradicts', 'other'), 'none'); assert.equal(go('contradicts', 'narrower'), 'none'); assert.equal(go('contradicts', 'opposite'), 'against'); assert.equal(go('supports', 'opposite'), 'none'); assert.equal(go('supports', 'rubbish'), 'none');
+});
+test('a page is named after its publisher only if that shows', () => { const name = (p, s = {}) => run(claim, [{ ...study, url: 'https://www.time.com/x', name: 'time.com', ...s }], { ...base, sources: [{ id: 'lab', publisher: p }] }).f.sources[0].name; assert.equal(name('TIME'), 'TIME'); assert.equal(name('BBC'), 'time.com'); assert.equal(name('BBC', { url: null, name: 'Me' }), 'Me'); });

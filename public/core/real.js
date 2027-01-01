@@ -35,6 +35,22 @@ export function matches(claimed, how, found) {
 }
 
 // ---------- checking the AI's work ----------
+// A page gets its publisher's name if the page or its address shows that name.
+function called(s, name) {
+  const flat = norm(name).replace(/[^a-z0-9]/g, ''); if (!s.url || flat.length < 2) return str(s.name, 70);
+  let host = ''; try { host = new URL(s.url).hostname.replace(/[^a-z0-9]/g, ''); } catch { /* no address */ }
+  return host.includes(flat) || holds(s.text, name) ? name : str(s.name, 70);
+}
+// The quotes worth a second look: those that are really in their source.
+export const toRead = (sources, out) => list(out?.evidence, 40).map((e, n) => ({ e, n })).filter(({ e }) => holds(sources.find(s => s.id === e.source)?.text, str(e.quote, 400)) && out.parts?.[e.part]?.quote).map(({ e, n }) => ({ n, part: str(out.parts[e.part].quote, 240), quote: str(e.quote, 400), around: around(sources.find(s => s.id === e.source).text, str(e.quote, 400)) }));
+function around(text, quote) { const t = norm(text), q = norm(quote), i = t.indexOf(q); return `${t.slice(Math.max(0, i - 220), i)} [QUOTE] ${t.slice(i + q.length, i + q.length + 220)}`.trim(); }
+// The second reader did not see the first one's answer. Where they differ, the more
+// careful answer wins, and a contradiction needs both of them.
+const SECOND = { same: 'supports', narrower: 'narrower', opposite: 'contradicts' };
+function settle(first, relation) {
+  if (relation === undefined) return first; const b = SECOND[relation];
+  if (!b) return null; return first === b ? first : first === 'contradicts' || b === 'contradicts' ? null : 'narrower';
+}
 // sources: [{ id, name, url, from, text }]. Anything the AI says that is not in the
 // text is thrown out here and counted.
 export function cleanTrace(headline, sources, out) {
@@ -50,8 +66,8 @@ export function cleanTrace(headline, sources, out) {
   // A figure in the headline that the AI passed over is shown as unchecked.
   for (const m of headline.matchAll(/[£$€₦]?\d[\d,.]*\d?\s*(?:%|per ?cent|million|billion|thousand)?/gi)) { const q = m[0].trim().replace(/[.,]$/, ''); if (!parts.some(p => holds(p.quote, q))) parts.push({ quote: q, number: null, how: 'exact', skipped: true }); }
 
-  const cleaned = sources.map(s => {
-    const a = said.get(s.id) || {}, b = a.based_on && typeof a.based_on === 'object' ? a.based_on : null, r = a.replaced_by && typeof a.replaced_by === 'object' ? a.replaced_by : null;
+  const cleaned = sources.map(x => {
+    const a = said.get(x.id) || {}, s = { ...x, name: called(x, str(a.publisher, 50)) }, b = a.based_on && typeof a.based_on === 'object' ? a.based_on : null, r = a.replaced_by && typeof a.replaced_by === 'object' ? a.replaced_by : null;
     let kind = ['original', 'check'].includes(a.kind) ? a.kind : 'story', link = null, old = null;
     if (b) {
       const to = ids.has(b.id) && b.id !== s.id ? b.id : str(b.name, 70), quote = str(b.quote);
@@ -59,15 +75,18 @@ export function cleanTrace(headline, sources, out) {
     }
     // Something that got its number from elsewhere is not the original, whatever the AI calls it.
     if (kind === 'original' && link && (ids.has(link.to) || !norm(s.name).includes(norm(link.to)))) kind = 'story';
+    // Nor can the very article whose headline is being checked vouch for itself.
+    if (kind === 'original' && s.asked) kind = 'story';
     if (r && ids.has(r.id) && r.id !== s.id && holds(ids.get(r.id).text, str(r.quote))) old = { by: r.id, quote: str(r.quote) };
-    return { id: s.id, name: str(s.name, 70), url: s.url || null, from: s.from || (s.url ? 'link' : 'paste'), kind, link, old };
+    return { id: s.id, name: s.name, url: s.url || null, from: s.from || (s.url ? 'link' : 'paste'), kind, link, old };
   });
 
-  const evidence = [];
+  const evidence = [], seen = new Map(list(out?.answers, 40).map(a => [num(a.n), str(a.relation, 20)])); let unsure = 0;
   for (const e of list(out?.evidence, 40)) {
     const p = index.get(num(e.part)), s = ids.get(e.source), quote = str(e.quote, 400);
     if (p === undefined || !s || !['supports', 'contradicts', 'narrower'].includes(e.stance) || norm(quote).length < 8 || !holds(s.text, quote)) { dropped++; continue; }
-    const part = parts[p], before = num(e.before), after = num(e.after); let number = num(e.number), stance = e.stance, note = '', sum = null;
+    const part = parts[p], before = num(e.before), after = num(e.after); let number = num(e.number), stance = settle(e.stance, seen.get(list(out.evidence, 40).indexOf(e))), note = '', sum = null;
+    if (!stance) { unsure++; continue; }
     if (before > 0 && after !== null && states(quote, before) && states(quote, after)) { number = Math.abs((after - before) / before * 100); sum = [before, after]; }
     else if (number !== null && !states(quote, number)) number = null;
     if (number === null && part.number !== null && states(quote, part.number)) number = part.number;
@@ -80,7 +99,7 @@ export function cleanTrace(headline, sources, out) {
     evidence.push({ p, s: s.id, stance, quote, ...(number !== null && { number }), ...(note && { note }), ...(sum && { sum }) });
   }
   const trail = list(out?.trail, 6).map(t => ({ from: str(t.from, 70), to: str(t.to, 70), s: t.source, quote: str(t.quote) })).filter(t => t.from && t.to && norm(t.from) !== norm(t.to) && ids.has(t.s) && holds(ids.get(t.s).text, t.quote));
-  const file = { v: 1, headline, parts, sources: cleaned, evidence, trail, dropped };
+  const file = { v: 1, headline, parts, sources: cleaned, evidence, trail, dropped, ...(unsure && { unsure }) };
   return { ...file, lines: cleanLines(file, sources, Array.isArray(out?.lines) ? out.lines : []) };
 }
 

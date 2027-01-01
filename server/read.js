@@ -86,7 +86,7 @@ export function pageText(html) {
 
 // The AI gets the opening and the paragraphs that talk about the claim, in order.
 const STOP = new Set('the a an of to in is are was were and or for on at by with from that this it as has have had be been will your you our we they their than now more'.split(' '));
-export function passages(text, claim, max = 5000) {
+export function passages(text, claim, max = 7000) {
   if (text.length <= max) return text;
   const want = [...new Set((claim.toLowerCase().match(/[a-z]{3,}|\d[\d.]*/g) || []).filter(w => !STOP.has(w)).map(w => /^\d/.test(w) ? w : w.slice(0, 6)))];
   const paras = text.split('\n').flatMap(p => p.length > 1200 ? p.match(/[^]{1,1200}(?:\s|$)/g) || [p.slice(0, 1200)] : [p]).map((p, i) => { const l = p.toLowerCase(); return { p, i, score: (i < 5 ? 4 : 0) + want.reduce((t, w) => t + (l.includes(w) ? (/^\d/.test(w) ? 3 : 1) : 0), 0) + (/according to|study|report|survey|data|press release|statement|correct|published/.test(l) ? 1 : 0) }; });

@@ -11,7 +11,7 @@ import { setKind } from '../public/core/real.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), pub = join(root, 'public');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
-const { JOBS, label, live, problems, troubles } = await import('./ai.js');
+const { JOBS, service, label, live, problems, troubles } = await import('./ai.js');
 const { check } = await import('./check.js'), { seal, unseal } = await import('./share.js');
 
 const number = (name, usual) => Number(process.env[name]) > 0 ? Number(process.env[name]) : usual;
@@ -45,7 +45,7 @@ async function run(job, b, who) {
 // ---------- real claims ----------
 // Each check reads several pages and uses the AI once, so these have limits of
 // their own. Progress is sent line by line while the work is done.
-const checks = new Budget({ perVisitor: number('CHECKS_PER_VISITOR_HOUR', 15), perDay: number('CHECKS_PER_DAY', 200) }), searches = new Budget({ perVisitor: number('SEARCHES_PER_VISITOR_HOUR', 8), perDay: number('SEARCHES_PER_DAY', 60) });
+const checks = new Budget({ perVisitor: number('CHECKS_PER_VISITOR_HOUR', 15), perDay: number('CHECKS_PER_DAY', 150) }), searches = new Budget({ perVisitor: number('SEARCHES_PER_VISITOR_HOUR', 20), perDay: number('SEARCHES_PER_DAY', 100) });
 const done = new Map(), BUSY = 4; let running = 0;
 const claimOf = b => ({ claim: str(b.claim, 300).replace(/\s+/g, ' '), sources: list(b.sources ?? [], 6, s => s?.url ? { url: str(s.url, 1000) } : { name: typeof s?.name === 'string' ? s.name.trim().slice(0, 60) : '', text: str(s?.text, 6000) }) });
 async function real(req, res) {
@@ -58,7 +58,7 @@ async function real(req, res) {
   if (!checks.spend(who)) stop('That is the limit of checks for now. Please come back later.', 429);
   running++; open();
   try {
-    const { file, skipped } = await check(input, tell, { ask: (job, x) => JOBS[job](x).catch(() => stop('The AI did not answer. Please try again in a minute.', 503)), label, maySearch: () => searches.spend(who) }), out = { file, token: seal(file), skipped };
+    const { file, skipped } = await check(input, tell, { ask: (job, x) => JOBS[job](x).catch(() => stop('The AI did not answer. Please try again in a minute.', 503)), label: service, maySearch: () => searches.spend(who) }), out = { file, token: seal(file), skipped };
     if (key) { if (done.size >= 200) done.delete(done.keys().next().value); done.set(key, { at: Date.now(), out }); }
     tell(out);
   } catch (e) { if (!e.code) console.error('check failed:', e.message); tell({ error: e.code ? e.message : 'Something went wrong with that check. Please try again.' }); } finally { running--; res.end(); }

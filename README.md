@@ -10,7 +10,7 @@ Paste a headline. Safe to Print follows it back to where it started, shows what 
 ## How a real claim is checked
 
 1. **The server reads the pages** (`server/read.js`), and looks for more if fewer than four are given (`server/find.js`).
-2. **AI points at words.** For each part of the claim it gives the exact quote that backs it, goes against it, or backs only something narrower. It also says who each page got the claim from. It is never asked for a verdict.
+2. **AI points at words**, in three short jobs. One finds who each page credits. If nobody here is that source, the server looks for its own page. One finds the exact quote that backs each part of the claim, goes against it, or backs only something narrower. One reads each quote again without seeing the first answer, and a quote they disagree on counts for less or not at all. None of them is asked for a verdict.
 3. **Code checks and decides** (`public/core/real.js`). A quote that is not on the page is thrown out. Code compares the numbers and works out percentages from before and after figures. Then it gives the verdict.
 
 Rules that matter:

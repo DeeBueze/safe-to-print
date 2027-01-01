@@ -36,21 +36,42 @@ ${DATA}`, user: `Case: ${JSON.stringify(frame)}\nOrigins: ${JSON.stringify(origi
 - Make them differ: one plain, one lively, one that gives the actual amounts.
 Reply with JSON: {"headlines": string[]}`, user: `Case: ${JSON.stringify(frame)}\nFacts: ${JSON.stringify(facts)}\nA safe version: ${safest}`, temperature: 0.7, patience: 9000 }),
 
-  trace: ({ headline, sources }) => ({ system: `You are a source tracer. People give you a claim and some pages. You point at exact words in the pages. You do not decide whether the claim is true, and you use nothing you know from elsewhere.
-Reply with JSON: {"parts": [{"quote": string, "number": number|null, "how": "exact"|"about"|"min"|"max"|"over"|"under"}], "sources": [{"id": string, "kind": "original"|"story"|"check", "based_on": {"id": string|null, "name": string|null, "quote": string} | null, "replaced_by": {"id": string, "quote": string} | null}], "evidence": [{"part": number, "source": string, "stance": "supports"|"contradicts"|"narrower", "quote": string, "number": number|null, "before": number|null, "after": number|null, "missing": string|null}], "trail": [{"from": string, "to": string, "source": string, "quote": string}], "lines": [string]}
+  // Real claims take three short jobs. Two readers work at the same time, and a third
+  // looks at the chosen quotes again without knowing what the first one made of them.
+  trace: ({ headline, sources }) => ({ system: `You find evidence. You get a claim and some pages, and you point at exact words in the pages. You do not decide whether the claim is true, and you use nothing you know from elsewhere.
+Reply with JSON: {"parts": [{"quote": string, "number": number|null, "how": "exact"|"about"|"min"|"max"|"over"|"under"}], "evidence": [{"part": number, "source": string, "stance": "supports"|"contradicts"|"narrower", "quote": string, "number": number|null, "before": number|null, "after": number|null, "missing": string|null}], "lines": [string]}
 - Every quote is copied letter for letter from one place in that source, 5 to 40 words, with nothing left out. The quote of a part is copied from the claim. Quotes that do not match are thrown away.
-- parts: the 1 to 4 separate things the claim says, in order. Comparisons and causes are parts of their own. number: the one figure in that part, or null.
-- sources: one entry for each source.
-  - original: the body or person that did the study, took the measurement, made the decision or gave the statement, speaking for itself on this page. A news site is never the original for someone else's finding.
-  - check: a fact check or an article that investigates the claim. story: everything else.
-  - based_on: who this page says it got the claim from. Use id if that body's own page is among the sources, otherwise name, in the shortest usual form and the same form every time. null if the page does not say. An original has null.
-  - replaced_by: only if another source says it corrects, updates or withdraws this one.
-- evidence: for each part, every source that speaks to it, the original first. part counts from 0.
+- parts: the separate statements in the claim, in order. Each part must be able to be right or wrong by itself, so it needs its subject and what is said about it. A topic, a place or a date alone is never a part. Most claims have 1 part, some have 2, few have 3. A comparison or a cause joined to another statement is a part of its own.
+  - "Prices in Ruritania rose to 9% in May" is 1 part, number 9.
+  - "Tea cuts stress by 20%, better than yoga" is 2 parts: "Tea cuts stress by 20%" with number 20, and "better than yoga" with null.
+  - number: the one figure the part is about. Never a year or a date.
+  - how: "about" only for words like nearly, about or around. "min" for at least, "over" for more than, "max" for up to, "under" for less than.
+- evidence: go through the sources one by one, and for each source go through the parts. Give the one sentence that says most about that part. Leave out a source only if it says nothing about it. part counts from 0.
   - supports: the quote says the same thing with the same meaning, size, place, time and group.
-  - narrower: the quote backs it only for a certain group, amount, place, time, or sense, or only as a link and not a cause, and the claim leaves that out. missing: what is left out, in at most 20 plain words.
-  - contradicts: the quote cannot be true together with that part. Silence is not a contradiction.
+  - narrower: the quote backs it only for a certain group, amount, place, time or sense, or only as a link and not a cause, and the claim leaves that out. Ordinary rounding is not a limit: 15.15% supports 15%. missing: what is left out, as one plain sentence of at most 20 words.
+  - contradicts: the quote by itself says the part is wrong, a myth, unproven by anyone, or gives a different answer. A quote that only talks about a related thing does not contradict.
+  - A page that investigates a claim often repeats it, in quote marks or as a question, before saying it is wrong. That is not support. Use the words where the page gives its own answer.
   - number: the figure in the quote that measures the same thing as the part. If the quote gives an earlier and a later amount instead, fill before and after. Never calculate.
-- trail: if a source says that a body named in based_on itself took the claim from somewhere else.
-- lines: 2 short sentences a careful person could say instead, only if an original backs it. Use the original's own words and figures, say who found it, and keep every limit. Otherwise [].
-${DATA}`, user: `Claim: """${headline}"""\nSources: ${JSON.stringify(sources)}`, temperature: 0, patience: 50000, longest: 28000 }),
+- lines: 2 short sentences a careful person could say instead, only if the body that did the study, measured it or decided it speaks for itself in one of the sources. Use its own words and figures, say who found it, and keep every limit. Otherwise [].
+${DATA}`, user: `Claim: """${headline}"""\nSources: ${JSON.stringify(sources)}`, temperature: 0, patience: 45000, longest: 18000, best: true }),
+
+  origin: ({ headline, sources }) => ({ system: `You find out where news came from. For each page, say who published it and who it says the claim came from. Do not judge whether the claim is true, and use nothing you know from elsewhere.
+Reply with JSON: {"sources": [{"id": string, "publisher": string, "kind": "original"|"story"|"check", "based_on": {"id": string|null, "name": string|null, "quote": string} | null, "replaced_by": {"id": string, "quote": string} | null}], "trail": [{"from": string, "to": string, "source": string, "quote": string}]}
+- One entry for every source, in order.
+- publisher: the usual short name of the site or body, such as "BBC" or "World Bank".
+- based_on: the body, study or page that this page credits for the claim or its figure. Most news pages name one, with words like "according to", "a study by", "X found", "X says", "X's report", or in the title. Look at the title as well. Example: "Acme study claims cats sleep more" gives name "Acme" and that title as the quote. Use id if the credited body's own page is among the sources. Otherwise use name: the body's shortest usual name, written the same way for every page that credits it. null only if the page credits nobody.
+- kind: original if the publisher itself did the study, took the measurement, made the decision or gave the statement. Its based_on is null. check if the page investigates whether the claim is right. story for everything else. A news site, blog or encyclopedia is never the original for figures or findings that come from a government office, a company or researchers, even if it is the first page or has the most detail.
+- replaced_by: only if another source says that it corrects, updates or withdraws this one.
+- trail: when a page says that a credited body itself took the claim from somebody else. from and to are names, spelled as in based_on.
+- Every quote is 3 to 40 words copied letter for letter from one place in that page. Quotes that do not match are thrown away.
+${DATA}`, user: `Claim: """${headline}"""\nSources: ${JSON.stringify(sources)}`, temperature: 0, patience: 45000, longest: 25000 }),
+
+  second: ({ headline, pairs }) => ({ system: `You compare short statements. For each pair, say how the quote relates to the part of the claim. "around" is the text just before and after the quote: use it only to see what the quote refers to, and whether the page agrees with it. Use nothing you know from elsewhere.
+Reply with JSON: {"answers": [{"n": number, "why": string, "relation": "same"|"narrower"|"opposite"|"other"}]}
+- same: if the quote is right, the part is right as it stands.
+- narrower: if the quote is right, the part is right only with a limit that it leaves out, such as a group, an amount, a place, a time, or a link instead of a cause. Ordinary rounding is not a limit: 15.15% is the same as 15%.
+- opposite: if the quote is right, the part must be wrong, or the quote says that it is wrong, a myth or has no basis.
+- other: anything else, and every quote that only repeats the claim in order to question it, or that "around" shows the page does not agree with. The quote is about something related, or leaves the question open. Example: "X was added to list A" is other for "X is as bad as Y".
+- why: at most 12 words, before you choose.
+${DATA}`, user: `Whole claim: """${headline}"""\nPairs: ${JSON.stringify(pairs)}`, temperature: 0, patience: 12000 }),
 };

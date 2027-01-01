@@ -14,9 +14,9 @@ const env = name => (process.env[name] || '').trim().replace(/^(["'])(.*)\1$/, '
 const GEMINI = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
 const SERVICES = [
   { name: 'OpenAI', key: 'OPENAI_API_KEY', model: () => env('OPENAI_MODEL') || 'gpt-5.4-mini', url: 'https://api.openai.com/v1/chat/completions', extras: { max_completion_tokens: 6000, reasoning_effort: 'none' } },
-  ...GEMINI.map((id, i) => ({ name: 'Gemini', key: 'GEMINI_API_KEY', model: () => (!i && env('GEMINI_MODEL')) || id, url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', extras: { reasoning_effort: 'low' } })),
+  ...GEMINI.map((id, i) => ({ name: 'Gemini', key: 'GEMINI_API_KEY', model: () => (!i && env('GEMINI_MODEL')) || id, url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', extras: { reasoning_effort: 'low' }, strong: id === 'gemini-3.8-flash' ? 1 : 0 })),
   { name: 'Mistral', key: 'MISTRAL_API_KEY', model: () => env('MISTRAL_MODEL') || 'mistral-medium-latest', url: 'https://api.mistral.ai/v1/chat/completions', extras: { max_tokens: 6000 } },
-].map(s => ({ ...s, downUntil: 0, busyUntil: 0, plain: false, problem: '' }));
+]  .map(s => ({ strong: s.name === 'OpenAI' ? 2 : 0, ...s, downUntil: 0, busyUntil: 0, plain: false, problem: '' }));
 
 const withKey = () => SERVICES.filter(s => env(s.key));
 // Down: do not use. Busy: use only after the others.
@@ -43,11 +43,12 @@ async function ask(s, messages, { json, temperature, left = 12000, longest = 150
 const ROUNDS = [0, 1200, 3000], GIVE_UP = 20000;
 const KEY_TROUBLE = [401, 402, 403], MODEL_TROUBLE = [400, 404];
 
-export async function chat(system, user, { json = true, temperature = 0.2, patience = GIVE_UP, longest } = {}) {
+export async function chat(system, user, { json = true, temperature = 0.2, patience = GIVE_UP, longest, best = false } = {}) {
   const messages = [{ role: 'system', content: system }, { role: 'user', content: user }], began = Date.now();
   const left = () => patience - (Date.now() - began);
   for (const wait of ROUNDS) {
-    const round = ready();
+    // Real claims are harder to read, so the strongest free model goes first there.
+    const round = ready(); if (best) { const now = Date.now(), s = x => now < x.busyUntil ? -1 : x.strong; round.sort((a, b) => s(b) - s(a)); }
     if (!round.length || left() <= wait) break;
     if (wait) await new Promise(r => setTimeout(r, wait));
     for (const s of round) for (let go = 1; go <= 2; go++) {
@@ -71,6 +72,7 @@ export async function chat(system, user, { json = true, temperature = 0.2, patie
 }
 
 export const live = () => ready().length > 0;
+export const service = () => { const [s] = ready(); return s ? `Live AI, ${s.name}` : 'Live AI'; };
 export const label = () => { const [s] = ready(); return s ? `Live AI, ${s.model()}` : 'Stand-in, no live AI'; };
 
 export const JOBS = Object.fromEntries(Object.entries(PROMPTS).map(([job, build]) => [job, input => { const { system, user, ...how } = build(input); return chat(system, user, how); }]));
