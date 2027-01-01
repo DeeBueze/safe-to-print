@@ -101,6 +101,7 @@ Node.js 20 or newer. No packages to install.
 npm start          # http://localhost:3000
 npm test
 npm run bench      # compares ways of checking, no AI
+node bench/real-claims.js   # the twelve real claims, on the live site
 npm run eval       # compares AI and word rules at reading headlines, needs a key
 ```
 
@@ -112,10 +113,26 @@ On Render: New, Web Service, choose this repository, and it reads `render.yaml`.
 
 - **Checking**, 20,000 random cases with gaps, copies and corrections, against a separate brute-force judge (`bench/compare.js`): checking the records gave the right verdict 100% of the time, trusting the most-cited file 92.7%, counting agreeing stories 27.5%. Counting approved a headline it should not have in 66.4% of cases, trusting the most-cited file in 6.1%, checking the records in none. The cases are invented, so this shows how the methods differ, not how often real papers are wrong.
 - **Reading, word rules only** (`bench/headlines.js`): 22 of 24 headlines they were tuned on and 11 of 16 others. This is why live AI matters. Live AI has not been measured on this set.
-- **Real claims**: the rules have tests (`test/real.test.js`, `test/web.test.js`), but live AI has only been tried on a handful of claims, listed below. That is not an accuracy score.
+- **Real claims**: the rules have tests (`test/real.test.js`, `test/web.test.js`), and live AI has been tried on the small sets of claims below.
 - **Trick headlines** (`bench/awkward.js`): we wrote 89 headlines meant to fool the word rules, such as "each mill used less water" or "experts confirm". 40 first got a verdict we did not accept. We changed the rules so that a headline with a word they do not know is never called safe, then added 14 more. All 103 now get a fair verdict and run as tests. They were used to fix the rules, so they do not show how the rules do on headlines nobody has tried.
 
 - **Automatic tests**: 62, all passing. They cover the sums, the verdicts, invented quotes and numbers, hostile links, edited share links, usage limits and the question bar.
+
+### A small accuracy test: 10 of 12
+
+We wrote down twelve real claims and the answers we would accept before the first run, and then ran each one once on the live site (`bench/real-claims.js`, results in `bench/real-claims.json`). None of them had been used to build the checker.
+
+| | Claims | Right | Unsure | Wrong |
+|---|---|---|---|---|
+| True | 5 | 4 | 1 | 0 |
+| False | 5 | 5 | 0 | 0 |
+| Nobody knows yet | 2 | 1 | 0 | 1 |
+
+- **Right:** Queen Elizabeth II is dead. Nigeria gained independence from Britain in 1960. Canberra is the capital of Australia. Argentina won the 2022 World Cup. Paul McCartney died in 1966. The Great Wall of China is visible from the Moon. Humans only use 10% of their brains. Vaccines cause autism. Nigeria won the 2022 World Cup. A cure for cancer will be found by 2030.
+- **Unsure:** "Nigeria's population is more than 200 million" got "Repeated, source not found". It is true, but the checker did not find the original figure.
+- **Wrong:** "There is life on other planets" got "Looks false". Nobody knows, so it should have said "Not enough to tell".
+
+No false claim was passed as true. The run was on the live version just before the last small fix (an amount misread as a percentage). Twelve well-known claims are far too few to call this an accuracy rate, and most are easier than the average rumour.
 
 ### Tried on the live site, with real AI and real pages (1 January 2027)
 

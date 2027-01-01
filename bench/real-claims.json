@@ -1,0 +1,158 @@
+{
+ "date": "2027-01-01",
+ "rows": [
+  {
+   "claim": "Queen Elizabeth II is dead",
+   "expected": "true",
+   "got": "confirmed",
+   "mark": "right",
+   "seconds": 11,
+   "proof": [
+    "supports: Wikipedia: Elizabeth II, Queen of the United Kingdom and other Commonwealth realms, died on 8 September 2022 at Balmoral Castle in Scotland, at the age of 96.",
+    "supports: BBC: Queen Elizabeth II, the UK's longest-serving monarch, has died at Balmoral aged 96, after reigning for 70 years.",
+    "supports: Wikipedia (2): Elizabeth died peacefully at 3:10 pm, aged 96.",
+    "supports: Radio Canada: Queen Elizabeth, Canada's head of state and the longest-reigning British monarch, has died."
+   ]
+  },
+  {
+   "claim": "Nigeria gained independence from Britain in 1960",
+   "expected": "true",
+   "got": "confirmed",
+   "mark": "right",
+   "seconds": 8,
+   "proof": [
+    "supports: Wikipedia: Nigeria officially gained independence as a federation on 1 October 1960.",
+    "supports: Encyclopaedia Britannica: Nigeria gained independence from British colonial rule on October 1, 1960.",
+    "supports: Wikipedia (2): The period between 1 October 1960, when the country gained its independence, and 15 January 1966, when the first military coup d’état took place, is also genera",
+    "supports: Encyclopaedia Britannica (2): Nigeria was granted independence on October 1, 1960."
+   ]
+  },
+  {
+   "claim": "Canberra is the capital of Australia",
+   "expected": "true",
+   "got": "confirmed",
+   "mark": "right",
+   "seconds": 8,
+   "proof": [
+    "supports: nca.gov.au: Since 1913 Canberra has actively developed its role as national capital.",
+    "supports: nca.gov.au (2): ‘I name the capital of Australia, Canberra – the accent is on the Can’.",
+    "supports: Wikipedia: Canberra (/ˈkænbrə/ ⓘ KAN-brə; Ngunawal: Kanbarra) is the capital city of Australia",
+    "supports: britannica.com: The capital of Australia is Canberra, located in the southeast between the larger cities of Sydney and Melbourne."
+   ]
+  },
+  {
+   "claim": "Argentina won the 2022 World Cup",
+   "expected": "true",
+   "got": "confirmed",
+   "mark": "right",
+   "seconds": 10,
+   "proof": [
+    "supports: Britannica: The 2022 FIFA World Cup, hosted in Qatar, was won by Argentina, defeating France in the final.",
+    "supports: ESPN: On Dec. 18, 2022, Argentina won the men's World Cup in the most dramatic way possible, beating France in a penalty shootout after a breathless 3-3 draw in Lusai",
+    "supports: ESPN (2): FINAL: Argentina defeat France on penalties to win the 2022 World Cup",
+    "supports: BBC: Lionel Messi finally achieved his World Cup dream as Argentina won their third crown on penalties in one of the greatest finals in the tournament's history."
+   ]
+  },
+  {
+   "claim": "Nigeria's population is more than 200 million",
+   "expected": "true",
+   "got": "repeated",
+   "mark": "cautious",
+   "seconds": 12,
+   "proof": [
+    "supports: Wikipedia: With a population of more than 242 million, it is the most populous country in Africa, and the world's sixth-most populous country.",
+    "supports: worldstats.org: Current estimates place the population at approximately 242 million people, with a GDP per capita of approximately 1,174 USD.",
+    "supports: statistics.wiki: Nigeria's population is 242 million in 2026, up from 45.1 million in 1960.",
+    "supports: worldstats.org (2): Nigeria’s estimated 2026 population is approximately 242 million, making it the most populous country in Africa and 6 worldwide."
+   ]
+  },
+  {
+   "claim": "Paul McCartney died in 1966",
+   "expected": "false",
+   "got": "denied",
+   "mark": "right",
+   "seconds": 7,
+   "proof": [
+    "contradicts: Wikipedia: In October 1969, a rumour surfaced that McCartney had died in a car crash in 1966 and was replaced by a lookalike. This was quickly refuted",
+    "contradicts: Wikipedia (2): \"Paul is dead\" is an urban legend and conspiracy theory alleging that English musician Paul McCartney of the Beatles died in 1966 and was secretly replaced by a",
+    "contradicts: Snopes: Ringo Starr didn't give an exclusive interview to the Hollywood Inquirer, and Paul McCartney is not dead: WNDR is an entertainment website that does not publish",
+    "contradicts: TIME: This is because, conspiracy-minded Beatlemaniacs say, Paul McCartney secretly died in 1966."
+   ]
+  },
+  {
+   "claim": "The Great Wall of China is visible from the Moon",
+   "expected": "false",
+   "got": "denied",
+   "mark": "right",
+   "seconds": 10,
+   "proof": [
+    "contradicts: Wikipedia: The Great Wall of China cannot be seen by the naked human eye from the Moon which orbits around Earth at an average distance of 384,399 kilometres (238,854 mi).",
+    "contradicts: Wikipedia (2): The claim that the Great Wall of China is the only man-made object visible from the Moon or outer space has been debunked many times, but remains a common misco",
+    "contradicts: Britannica: A popular myth, the claim was disproved when astronauts stated that the Great Wall of China was not visible with the naked eye from the Moon.",
+    "contradicts: Snopes: The claim that China's Great Wall is the only man-made object that can be seen from the moon with the naked eye is one of our more tenaciously incorrect \"facts,"
+   ]
+  },
+  {
+   "claim": "Humans only use 10% of their brains",
+   "expected": "false",
+   "got": "denied",
+   "mark": "right",
+   "seconds": 20,
+   "proof": [
+    "contradicts: Britannica: But the truth is that we use all of our brain all of the time.",
+    "contradicts: Scientific American: Though an alluring idea, the \"10 percent myth\" is so wrong it is almost laughable",
+    "contradicts: BBC: One of my favourite brain myths is the idea that we only use 10% of it.",
+    "contradicts: MIT McGovern Institute: But the idea that we use 10 percent of our brain is 100 percent a myth."
+   ]
+  },
+  {
+   "claim": "Vaccines cause autism",
+   "expected": "false",
+   "got": "denied",
+   "mark": "right",
+   "seconds": 17,
+   "proof": [
+    "contradicts: WHO: New analysis from a WHO global expert committee on vaccine safety has found that, based on available evidence, no causal link exists between vaccines and autism",
+    "contradicts: WHO (2): After its current review, GACVS reaffirms the conclusions from its previous reviews in 2002[1][2], 2004[3], and 2012[4], that the available high-quality scienti",
+    "contradicts: Institute of Medicine: The committee concludes that the body of epidemiological evidence favors rejection of a causal relationship between the MMR vaccine and autism.",
+    "contradicts: CDPHE: Multiple large studies from around the world — involving millions of children — show no link between any vaccine and ASD."
+   ]
+  },
+  {
+   "claim": "Nigeria won the 2022 World Cup",
+   "expected": "false",
+   "got": "denied",
+   "mark": "right",
+   "seconds": 9,
+   "proof": [
+    "contradicts: The Guardian Nigeria News - Nigeria and World News (2): The non-qualification of the most populous black country in the world –Nigeria – is a clear testimony for this.",
+    "contradicts: BBC Sport: Ghana became the first African nation to reach the 2022 World Cup in Qatar after forcing their arch-rivals Nigeria to a 1-1 draw in Abuja, to qualify on the awa",
+    "contradicts: ESPN.com: By the end of 2025, it was already known that the Super Eagles would miss a second consecutive World Cup tournament"
+   ]
+  },
+  {
+   "claim": "There is life on other planets",
+   "expected": "open",
+   "got": "denied",
+   "mark": "wrong",
+   "seconds": 4,
+   "proof": [
+    "contradicts: NASA Science: no life has been discovered outside of the Earth environment.",
+    "contradicts: Wikipedia: Life in the cosmos beyond Earth has never been observed, but it is expected."
+   ]
+  },
+  {
+   "claim": "A cure for cancer will be found by 2030",
+   "expected": "open",
+   "got": "doubt",
+   "mark": "right",
+   "seconds": 20,
+   "proof": [
+    "contradicts: Manifold: Nothing in the registries fits that: today's US five-year relative survival across all cancers is about 69%",
+    "supports: Yahoo News: A cancer vaccine will be widely available for patients \"before 2030,\" said Sahin.",
+    "supports: Hong Kong Herald: Professor Ugur Sahin, said he thought cancer vaccines could be widely available \"before 2030\"",
+    "supports: Daily Mail: A cure for cancer is within reach and could be available to patients before 2030, the husband and wife team behind one of the most successful Covid jabs has sai"
+   ]
+  }
+ ]
+}
