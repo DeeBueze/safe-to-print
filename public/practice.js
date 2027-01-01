@@ -111,7 +111,7 @@ async function frontPage() {
   const show = (text, note, v) => { morph(line, text); $('front-note').textContent = note; $('front-stamp').innerHTML = v ? stamp(v) : ''; }, mine = () => go === frontPage.go;
   show(c.headline, n ? `${n} ${n === 1 ? 'story says' : 'stories say'} so` : 'First draft'); await wait(2200); if (!mine()) return;
   show(c.headline, 'Checked against the records', E.check(c, last, readHeadline(c, c.headline)).verdict); await wait(2600); if (!mine() || !best) return;
-  show(best, 'What the records support', 'true');
+  show(best, 'Final outcome, all records in', 'true');
 }
 function drawBest() {
   const b = E.strongest(c, step);

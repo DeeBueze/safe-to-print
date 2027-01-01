@@ -23,3 +23,11 @@ test('limits, memory and the key', async t => {
   assert.equal((await ask('b')).status, 200); assert.equal((await ask('c')).status, 429); assert.equal(calls, 2);
   const h = await (await fetch(`${u}/api/health`)).text(); assert.ok(!h.includes('secret-key')); assert.match(h, /"live":true/);
 });
+test('a visitor cannot dodge the limits by claiming another address', async t => {
+  const code = async (port, headers) => (await (await fetch(`http://localhost:${port}/api/health`, { headers })).json()).visitor;
+  const run = (port, more) => { const p = spawn('node', ['server/server.js'], { env: { ...env, RENDER: '', ...more, PORT: port } }); t.after(() => p.kill()); return wait(`http://localhost:${port}`); };
+  await run(3914); await run(3915, { RENDER: 'true' });
+  const me = await code(3914); for (const h of [{ 'x-forwarded-for': '1.2.3.4' }, { 'cf-connecting-ip': '1.2.3.4' }]) assert.equal(await code(3914, h), me);
+  const cf = (ip, more) => code(3915, { 'cf-connecting-ip': ip, ...more }), a = await cf('8.8.8.8'); assert.equal(await cf('8.8.8.8', { 'x-forwarded-for': '9.9.9.9' }), a); assert.notEqual(await cf('8.8.4.4'), a);
+  assert.equal(await cf('2a00:1:2:3::5'), await cf('2a00:1:2:3:9:9:9:9')); assert.notEqual(await cf('2a00:1:2:4::5'), await cf('2a00:1:2:3::5')); assert.equal(await cf('2a00::1'), await cf('2a00:0:0:0:1::'));
+});

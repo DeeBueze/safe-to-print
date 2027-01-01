@@ -1,7 +1,8 @@
 // A small web server with no outside packages. It serves the page and keeps the AI
 // key to itself. All checking happens in public/core, which the page runs directly.
 import { createServer } from 'node:http';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { isIP, isIPv6 } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
@@ -17,9 +18,14 @@ const { check } = await import('./check.js'), { seal, unseal } = await import('.
 
 const number = (name, usual) => Number(process.env[name]) > 0 ? Number(process.env[name]) : usual;
 const budget = new Budget({ perVisitor: number('AI_CALLS_PER_VISITOR_HOUR', 120), perDay: number('AI_CALLS_PER_DAY', 3000) });
-// Behind a host's proxy the visitor's address is in this header. It can be faked,
-// which is why the daily limit for everyone exists as well.
-const addressOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim().slice(0, 64);
+// Who is asking, for the limits. A visitor can write anything in x-forwarded-for, so
+// it is never used. On Render every request comes through Cloudflare, which sets
+// cf-connecting-ip itself. Anywhere else, the address of the connection counts.
+// One home often holds a whole block of IPv6 addresses, so the block counts as one.
+const block = ip => { if (!isIPv6(ip) || /^::ffff:/i.test(ip)) return ip; const [l, r] = ip.toLowerCase().split('::'), left = l ? l.split(':') : [], right = r ? r.split(':') : []; return (r === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]).slice(0, 4).map(x => x.replace(/^0+(?=.)/, '')).join(':'); };
+const addressOf = req => { const cf = process.env.RENDER && req.headers['cf-connecting-ip']; return block(cf && isIP(cf) ? cf : String(req.socket.remoteAddress)); };
+// A short code for the visitor, shown only to them, so the limits can be tested.
+const salt = randomBytes(16), codeOf = req => createHash('sha256').update(salt).update(addressOf(req)).digest('hex').slice(0, 6);
 
 // What each job accepts. Anything else in the request is ignored.
 const str = (v, max) => { if (typeof v !== 'string' || !v.trim() || v.length > max) throw new Error('Something is missing or too long.'); return v.trim(); };
@@ -76,7 +82,7 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('referrer-policy', 'no-referrer');
-    if (url.pathname === '/api/health') return send(res, 200, { live: live(), label: label(), search: searchState(), ...(troubles() ? { recent: troubles() } : live() ? {} : { reason: problems() }) });
+    if (url.pathname === '/api/health') return send(res, 200, { live: live(), label: label(), search: searchState(), visitor: codeOf(req), ...(troubles() ? { recent: troubles() } : live() ? {} : { reason: problems() }) });
     const job = url.pathname.match(/^\/api\/(\w+)$/)?.[1];
     if (job) {
       if (req.method === 'POST' && job === 'check') { try { return await real(req, res); } catch (e) { if (res.headersSent) return res.end(); return send(res, Number.isInteger(e.code) ? e.code : 400, { error: e instanceof TypeError || e instanceof SyntaxError ? 'That request was not valid.' : e.message }); } }

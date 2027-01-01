@@ -35,7 +35,7 @@ The brief could be met with one made-up story. We went further, because a checke
 - **Readers can correct us.** Anyone can change what a source is. The verdict updates and shows that a reader changed it.
 - **No account, no database.** We do not save claims or results in a database. Recent results stay in the server's memory for up to six hours, so repeats are quick, and are lost when it restarts. Claims and page text do go to the AI service and the search service.
 - **Safe to leave open to strangers.** The link reader refuses private network addresses at every redirect and limits size and time. Keys stay on the server.
-- **Fair use.** By default a visitor gets 15 real checks an hour, and everyone together gets 150 a day, so one person cannot use up the free allowance.
+- **Fair use.** By default a visitor gets 15 real checks an hour, and everyone together gets 150 a day, so one person cannot use up the free allowance. Visitors are told apart by the address the network reports, not by one they can type in themselves.
 - **It keeps going when a service fails.** If one AI model is busy, the next takes over. If one search service fails, another is tried, then Wikipedia's references and recent news. The demo still works with no AI at all, and says so.
 - **Phone and desktop, light and dark.** It also respects the "reduce motion" setting.
 
@@ -115,7 +115,7 @@ On Render: New, Web Service, choose this repository, and it reads `render.yaml`.
 - **Real claims**: the rules have tests (`test/real.test.js`, `test/web.test.js`), but live AI has only been tried on a handful of claims, listed below. That is not an accuracy score.
 - **Trick headlines** (`bench/awkward.js`): we wrote 89 headlines meant to fool the word rules, such as "each mill used less water" or "experts confirm". 40 first got a verdict we did not accept. We changed the rules so that a headline with a word they do not know is never called safe, then added 14 more. All 103 now get a fair verdict and run as tests. They were used to fix the rules, so they do not show how the rules do on headlines nobody has tried.
 
-- **Automatic tests**: 60, all passing. They cover the sums, the verdicts, invented quotes and numbers, hostile links, edited share links, usage limits and the question bar.
+- **Automatic tests**: 61, all passing. They cover the sums, the verdicts, invented quotes and numbers, hostile links, edited share links, usage limits and the question bar.
 
 ### Tried on the live site, with real AI and real pages (1 January 2027)
 
