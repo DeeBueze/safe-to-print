@@ -115,7 +115,7 @@ On Render: New, Web Service, choose this repository, and it reads `render.yaml`.
 - **Real claims**: the rules have tests (`test/real.test.js`, `test/web.test.js`), but live AI has only been tried on a handful of claims, listed below. That is not an accuracy score.
 - **Trick headlines** (`bench/awkward.js`): we wrote 89 headlines meant to fool the word rules, such as "each mill used less water" or "experts confirm". 40 first got a verdict we did not accept. We changed the rules so that a headline with a word they do not know is never called safe, then added 14 more. All 103 now get a fair verdict and run as tests. They were used to fix the rules, so they do not show how the rules do on headlines nobody has tried.
 
-- **Automatic tests**: 61, all passing. They cover the sums, the verdicts, invented quotes and numbers, hostile links, edited share links, usage limits and the question bar.
+- **Automatic tests**: 62, all passing. They cover the sums, the verdicts, invented quotes and numbers, hostile links, edited share links, usage limits and the question bar.
 
 ### Tried on the live site, with real AI and real pages (1 January 2027)
 

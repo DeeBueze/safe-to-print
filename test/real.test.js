@@ -91,3 +91,7 @@ test('a news page is not the original just because its headline matches', () => 
   assert.equal(go(`We surveyed 2,000 people. ${t}.`), 'original'); assert.equal(go(`${t}.`, { url: 'https://stats.gov.uk/x' }), 'original'); assert.equal(go(`Acme researchers measured it. ${t}.`, { name: 'Acme' }, [], 'Acme'), 'original');
   const credit = { s: S('b', 'Goldfish win, according to time.'), a: { id: 'b', kind: 'story', based_on: { id: 'time', quote: 'according to time' } } }; assert.equal(go(`${t}.`, {}, [credit]), 'original');
 });
+test('an amount that fell is not read as a percentage, and a body that copied is not the source', () => {
+  const h = 'Attention is now 8 seconds', text = 'Attention fell from 12 seconds to 8 seconds, a study by Big Firm found. Big Firm took it from Small Site.', s = [1, 2].map(n => news(n, text)), go = trail => run(h, s, { parts: [{ quote: h, number: 8, type: 'measure' }], sources: s.map(x => ({ id: x.id, kind: 'story', based_on: { name: 'Big Firm', knows: true, quote: 'a study by Big Firm' } })), trail, evidence: s.map(x => E(0, x.id, 'supports', 'Attention fell from 12 seconds to 8 seconds', { before: 12, after: 8 })) }).j;
+  assert.equal(go([]).overall, 'credited'); assert.equal(go([]).parts[0].proof[0].number, 8); assert.equal(go([{ from: 'Big Firm', to: 'Small Site', source: 'n1', quote: 'Big Firm took it from Small Site' }]).overall, 'repeated');
+});

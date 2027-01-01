@@ -106,7 +106,9 @@ export function cleanTrace(headline, sources, out) {
     if (!stance) { unsure++; continue; }
     // "It does not say that" is no limit on the claim. The page is about something else.
     if (stance === 'narrower' && /\b(it|this|that|page|quote|article|source|report) (does not|doesn't|did not|only) (actually )?(say|state|mention|claim|confirm|discuss|talk|cover|describe)/i.test(str(e.missing))) { unsure++; continue; }
-    if (before > 0 && after !== null && states(quote, before) && states(quote, after)) { number = Math.abs((after - before) / before * 100); sum = [before, after]; }
+    // A percentage is worked out only for a claim about one. "Down from 12 to 8 seconds" says 8.
+    if (before > 0 && after !== null && part.number !== null && !/%|per ?cent|half|halv|third|quarter|fifth|tenth|doubl|tripl/i.test(part.quote) && states(quote, after)) number = after;
+    else if (before > 0 && after !== null && states(quote, before) && states(quote, after)) { number = Math.abs((after - before) / before * 100); sum = [before, after]; }
     else if (number !== null && !states(quote, number)) number = null;
     if (number === null && part.number !== null && states(quote, part.number)) number = part.number;
     if (part.number !== null && stance !== 'contradicts') {
@@ -169,7 +171,8 @@ function unseen(part, all, by, route) {
   if (no.any) return 'doubt';
   if (proof.some(e => e.stance === 'narrower')) return 'narrow';
   if (!yes.any) return 'none';
-  return !['event', 'fact'].includes(part.type) && yes.sites > 1 && proof.some(e => e.stance === 'supports' && by.get(e.s).link?.knows) ? 'credited' : 'repeated';
+  // A body that took the claim from somebody else is not where it started.
+  return !['event', 'fact'].includes(part.type) && yes.sites > 1 && proof.some(e => { const l = by.get(e.s).link; return e.stance === 'supports' && l?.knows && route[e.s] === `x:${key(l.to)}`; }) ? 'credited' : 'repeated';
 }
 
 // ---------- the verdict ----------
@@ -211,6 +214,7 @@ export function sayInstead(file) {
   const good = of('confirmed') || of('credited'); if (good && ['confirmed', 'credited', 'backed'].includes(v.overall)) return { text: said(good), ai: false };
   if (v.overall === 'narrow') return { text: said(of('narrow')), ai: false };
   const loose = v.parts.find(p => p.verdict === 'repeated' && ['event', 'fact'].includes(p.type)); if (loose && v.overall === 'repeated') return { text: said(loose), ai: false };
+  if (v.overall === 'none' && !file.evidence.length) return { text: 'I could not find anything that settles this.', ai: false };
   const top = [...v.missing].sort((a, b) => b.stories - a.stories)[0], against = v.parts.some(p => p.verdict === 'doubt');
   if (top) return { text: `${many(top.stories, 'story')} ${top.stories === 1 ? 'takes' : 'take'} this from ${top.via ? `${top.via}, which took it from ${top.name}` : top.name}${against ? ', and another report disputes it' : ''}. I have not seen the original.`, ai: false };
   return { text: v.stories ? 'I have seen this reported, but I could not find who first confirmed it.' : 'I cannot find where this came from, so I am not passing it on.', ai: false };
