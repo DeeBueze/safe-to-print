@@ -40,7 +40,7 @@ Reply with JSON: {"kind": "figures"|"sources"|"safest"|"missing"|"words"|"none",
   - "Why did the total rise if they became more efficient?" is three figures for that place: use, output and rate.
 - sources: it asks who started the number, who copied whom, or how many real sources there are. story: the one story it asks about, or null for all.
 - safest: it asks what can be printed or what the best headline is. missing: it asks what records are still needed.
-- words: it asks about something else that a report says in words, such as who checked what, or what a file says about itself. answer: one plain sentence of at most 30 words that says only what the quotes say. Name who says it. quotes: 1 to 4 lines that back it, copied letter for letter. A company's claim is not a fact: write "the press release says".
+- words: it asks about something else that a report says in words, such as who checked what, or what a file says about an older or corrected figure. answer: one plain sentence of at most 30 words that says only what the quotes say. Name who says it. quotes: 1 to 4 lines that back it, copied letter for letter. A company's claim is not a fact: write "the press release says". If it asks whether somebody checked or said one thing and the quote shows only another, say that: "It only says it checked the cloth."
 - none: the reports do not say. Use it for causes, people, money, plans, other companies, opinions and general knowledge. Never guess.
 - Leave every field the kind does not need as null or [].
 ${DATA}`, user: `Case: ${JSON.stringify(frame)}\nReports: ${JSON.stringify(docs)}\nQuestion: """${question}"""`, temperature: 0 }),
@@ -66,6 +66,7 @@ Reply with JSON: {"evidence": [{"part": number, "source": string, "stance": "sup
   - contradicts: the quote by itself says the part is wrong, a myth, unproven by anyone, or gives a different answer. A quote that only talks about a related thing does not contradict.
   - For an event, a page that reports it happening supports it, in any wording: "X, who died in 2022" supports "X is dead". A denial from someone who would know, or a page showing that the thing did not happen, contradicts it. An encyclopedia that says "X (born 1956) is an actor" contradicts "X is dead". An old page that simply does not mention it does not.
   - A page that investigates a claim often repeats it, in quote marks or as a question, before saying it is wrong. That is not support. Use the words where the page gives its own answer.
+  - A claim about the future is not contradicted by doubts, odds or bad results so far.
   - number: the figure in the quote that measures the same thing as the part. If the quote gives an earlier and a later amount instead, fill before and after. Never calculate.
 - lines: 2 short sentences a careful person could say instead, only if the body that did the study, measured it or decided it speaks for itself in one of the sources. Use its own words and figures, say who found it, and keep every limit. Otherwise [].
 ${DATA}`, user: `Claim: """${headline}"""\nParts: ${JSON.stringify(parts)}\nSources: ${JSON.stringify(sources)}`, temperature: 0, patience: 45000, longest: 20000 }),

@@ -87,7 +87,7 @@ export function cleanTrace(headline, sources, out) {
     if (p === undefined || !s || !['supports', 'contradicts', 'narrower'].includes(e.stance) || norm(quote).length < 8 || !holds(s.text, quote)) { dropped++; continue; }
     const part = parts[p], before = num(e.before), after = num(e.after); const again = seen.get(list(out.evidence, 60).indexOf(e));
     // Rounding is not a missing limit, and code can see that for itself.
-    const rounded = e.stance === 'narrower' && /round|decimal|exact(ly)? /i.test(str(e.missing)) && part.number !== null && num(e.number) !== null && matches(part.number, part.how, num(e.number)) && !['other', 'opposite'].includes(again);
+    const rounded = e.stance === 'narrower' && /round|decimal|exact(ly)? |rather than|instead of/i.test(str(e.missing)) && numbersIn(str(e.missing)).every(x => same(x, num(e.number)) || same(x, part.number)) && part.number !== null && num(e.number) !== null && matches(part.number, part.how, num(e.number)) && !['other', 'opposite'].includes(again);
     let number = num(e.number), stance = rounded ? 'supports' : settle(e.stance, again), note = '', sum = null;
     if (!stance) { unsure++; continue; }
     if (before > 0 && after !== null && states(quote, before) && states(quote, after)) { number = Math.abs((after - before) / before * 100); sum = [before, after]; }
@@ -136,11 +136,20 @@ function crowd(list, by) {
   const ok = list.map(e => by.get(e.s)).filter(s => s.from !== 'paste' && site(s)), sites = l => new Set(l.map(site)).size;
   return { any: list.length, sites: sites(ok), books: ok.some(isReference), strong: sites(ok.filter(s => s.link?.knows || s.kind !== 'story' || isReference(s))) };
 }
-function unseen(part, proof, by) {
+// One report whose figure is a hair off, while three or more quote the same office
+// correctly, is a slip and not a dispute. The reader still sees its line.
+function slip(e, part, proof, by, route) {
+  if (e.stance !== 'contradicts' || !part.number || !(Math.abs(e.number - part.number) <= part.number * 0.05) || by.get(e.s).kind !== 'story' || !by.get(e.s).link?.knows) return false;
+  return new Set(proof.filter(x => x.stance === 'supports' && route[x.s] === route[e.s]).map(x => site(by.get(x.s)))).size >= 3;
+}
+function unseen(part, all, by, route) {
+  const proof = all.filter(e => !slip(e, part, all, by, route));
   const yes = crowd(proof.filter(e => e.stance === 'supports'), by), no = crowd(proof.filter(e => e.stance === 'contradicts'), by);
   if (no.any && ((!yes.any && (no.strong || no.sites > 1)) || (no.strong > 1 && !yes.strong))) return 'denied';
   const settled = ['event', 'fact'].includes(part.type) && ((yes.sites >= 3 && yes.strong) || (yes.sites >= 2 && (yes.strong > 1 || yes.books)));
   if (settled && !no.strong && no.any <= 1) return 'confirmed';
+  // One line from one ordinary page is too little to call an event disputed.
+  if (no.any === 1 && !yes.any && ['event', 'fact'].includes(part.type)) return 'none';
   if (no.any) return 'doubt';
   if (proof.some(e => e.stance === 'narrower')) return 'narrow';
   if (!yes.any) return 'none';
@@ -155,7 +164,7 @@ export function judge(file) {
   const parts = file.parts.map((part, i) => {
     const proof = file.evidence.filter(e => e.p === i && !by.get(e.s).old), first = part.type === 'fact' ? [] : proof.filter(e => by.get(e.s).kind === 'original'), has = (l, k) => l.some(e => e.stance === k);
     const verdict = has(first, 'contradicts') ? (has(first, 'supports') ? 'split' : 'against') : has(first, 'narrower') ? 'narrow' : has(first, 'supports') ? 'backed'
-      : unseen(part, proof, by);
+      : unseen(part, proof, by, o.route);
     const want = { against: 'contradicts', narrow: 'narrower', backed: 'supports', doubt: 'contradicts', denied: 'contradicts', repeated: 'supports', credited: 'supports', confirmed: 'supports' }[verdict], rank = e => (by.get(e.s).kind === 'original' ? 0 : 4) + (e.stance === want ? 0 : 2) + (by.get(e.s).link?.knows ? 0 : isReference(by.get(e.s)) ? 0.5 : 1);
     const sorted = [...proof].sort((a, b) => rank(a) - rank(b)), rests = (first.length ? first : proof).filter(e => !want || e.stance === want);
     return { ...part, verdict, proof: sorted, firstHand: first.length > 0, pasted: rests.length > 0 && rests.every(e => by.get(e.s).from === 'paste') };

@@ -46,3 +46,4 @@ test('without AI, word rules answer the suggested questions', () => {
   assert.match(rule(0, 'What are we still missing?'), /West/); assert.match(rule(2, 'Is the 40% true?'), /^No\./); assert.match(rule(2, 'How much water did West use in period 2?'), /13,000/); assert.match(rule(0, 'What can we safely print?'), /40% less/);
   assert.match(rule(1, 'Did total emissions go down?', s), /^No\./); assert.match(rule(1, 'Which route delivered more parcels?', s), /North route/); assert.equal(ruleAsk(c, 'Who is the chief executive?'), null); assert.equal(ruleAsk(c, 'What is the weather?'), null);
 });
+test('an open question gets no yes or no', () => { assert.equal(say(2, 'How many litres did both mills save?', fig({ way: 'down' })).lead, ''); });

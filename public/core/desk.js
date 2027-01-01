@@ -35,6 +35,8 @@ export function cleanAsk(c, step, question, out) {
       const way = want === 'change' && ['down', 'up', 'same'].includes(x.way) ? x.way : null;
       for (const place of places) items.push({ measure: x.measure, place, want, period: [1, 2].includes(num(x.period)) ? num(x.period) - 1 : null, way, percent: way ? percent : null, says: want === 'amount' ? says : null });
     }
+    // "How much did it fall?" wants an amount, not a yes.
+    if (/^\W*(how|what|which|why|who)\b/i.test(question)) for (const x of items) x.way = x.percent = x.says = null;
     const unique = items.filter((x, i) => items.findIndex(y => JSON.stringify(y) === JSON.stringify(x)) === i).slice(0, 6);
     return unique.length ? { kind, items: unique, rank: ['highest', 'lowest'].includes(out.rank) ? out.rank : null } : null;
   }
