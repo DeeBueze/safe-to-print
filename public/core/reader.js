@@ -87,7 +87,7 @@ export function readHeadline(c, original) {
     }
   }
   for (const l of loose(text, claims)) flag(l.quote, l.why);
-  const fine = new RegExp(`^(${[c.use.words, c.output.words, c.use.unit, c.output.unit, c.output.one, c.placeWord, c.placesWord, ...c.places.flatMap(p => [p.words, ...p.name.split(' ')]), ...c.company.split(' ')].join('|')})('s|')?$`, 'i');
+  const fine = new RegExp(`^(${[c.use.words, c.output.words, ...`${c.use.words}|${c.output.words}|${c.output.one}`.split(/[|\s]+/).filter(Boolean), c.use.unit, c.output.unit, c.output.one, c.placeWord, c.placesWord, ...c.places.flatMap(p => [p.words, ...p.name.split(' ')]), ...c.company.split(' ')].join('|')})('s|')?$`, 'i');
   const odd = (text.match(/[\p{L}][\p{L}\d'-]*/gu) || []).filter(w => !KNOWN.has(w.toLowerCase().replace(/'s$/, '')) && !KNOWN.has(w.toLowerCase()) && !fine.test(w) && ![DOWN, UP, SAME, NOT].some(r => r.test(w)) && !other.some(o => o.quote.toLowerCase().includes(w.toLowerCase())));
   if (odd.length && claims.length) flag(odd.slice(0, 5).join(', '), 'The word rules do not know these words, so they cannot vouch for this part.', true);
   return { claims, other };

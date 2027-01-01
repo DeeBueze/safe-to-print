@@ -18,7 +18,7 @@ let c = CASES.riverloom, step = 0, headline = c.headline, reading = readHeadline
 // On our own site the server asks. In a Claude preview page there is no server, so
 // the page asks Claude, but only after the person presses a button. With neither,
 // the word rules do the job and the label at the top says so.
-let server = null, claude = null, used = false;
+let pending = false, server = null, claude = null, used = false;
 async function ai(job, data, { pressed = false } = {}) {
   if (claude && !server?.live) {
     if (!pressed && !used) return { error: 'Live AI starts when you press a button.' };
@@ -46,12 +46,14 @@ $('headline').oninput = fitBox;
 async function read(text, { quick = false, pressed = true } = {}) {
   text = text.trim(); if (!text) return;
   const mine = ++turn; headline = text; $('headline').value = text; fitBox(); second = '';
-  const rules = readHeadline(c, text); reading = rules; by = ''; draw();
-  if (quick) return;
+  const rules = readHeadline(c, text); reading = rules; by = '';
+  // While the AI reads, show that, not a verdict that may change a second later.
+  pending = !quick && !!(server?.live || (claude && (pressed || used))); draw();
+  if (quick) { $('check').disabled = false; $('check').textContent = 'Check it'; return; }
   $('check').disabled = true; $('check').textContent = 'Reading…';
   const r = await ai('headline', { frame: frame(c), headline: text }, { pressed });
   if (mine !== turn) return;
-  $('check').disabled = false; $('check').textContent = 'Check it';
+  pending = false; $('check').disabled = false; $('check').textContent = 'Check it';
   const good = r.out && cleanReading(c, text, r.out);
   if (good) {
     reading = good; by = r.by;
@@ -77,6 +79,7 @@ const PICK = () => ({ measure: [['use', E.measureName(c, 'use')], ['rate', E.rat
 const select = (i, k, list, v) => `<select data-i="${i}" data-k="${k}" aria-label="${k}">${list.map(([a, b]) => `<option value="${esc(a)}"${a === (v ?? '') ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
 
 function drawVerdict(now) {
+  if (pending) { $('verdict').dataset.was = ''; $('verdict').innerHTML = '<p class="waiting">Reading the headline…</p>'; $('reading').innerHTML = $('life').innerHTML = ''; return; }
   const box = $('verdict'), html = `${stamp(now.verdict)}${now.verdict === 'unread' ? '<p>I found no amount or direction in this line. Try “used 5% less water”.</p>' : ''}${now.parts.map(p => `<p>${esc(p.why)}</p>`).join('')}
     ${now.notes.map(n => `<p class="note"><b>A fair headline would add:</b> ${esc(n.text)}</p>`).join('')}${now.other.map(o => `<p class="note"><b>“${esc(o.quote)}”</b> ${esc(o.why)}</p>`).join('')}${(c.warnings || []).map(w => `<p class="note">${esc(w)}</p>`).join('')}`;
   if (box.dataset.was !== html) { box.dataset.was = html; box.innerHTML = html; }

@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { CASES } from '../public/core/cases.js';
-import { check } from '../public/core/engine.js';
+import { check, strongest } from '../public/core/engine.js';
 import { readHeadline } from '../public/core/reader.js';
 import { buildCase, cleanReading, cleanStories, keepSafe } from '../public/core/guard.js';
 import { AWKWARD, LETTER } from '../bench/awkward.js';
@@ -45,6 +45,7 @@ test('a pasted story is built only from quoted figures in original records', () 
   const c = buildCase('Lumo cut waste by 30%', sources, out([march, april, fix]));
   assert.equal(check(c, 0, readHeadline(c, 'Lumo cut waste by 30%')).verdict, 'wrong'); assert.equal(check(c, 0, readHeadline(c, 'Lumo waste rose 10%')).verdict, 'true'); assert.equal(c.trace.links.s1, 'o1');
   const clash = buildCase('x', sources, out([march, april, { ...fix, is_correction: false }])); assert.match(clash.warnings[0], /disagree/); assert.equal(check(clash, 0, readHeadline(clash, 'Lumo waste rose 10%')).verdict, 'unknown');
+  const food = buildCase('x', sources, out([march, april], { use: { noun: 'food waste', unit: 'kg' } })), line = strongest(food, 0).text; assert.match(line, /food waste/); assert.equal(check(food, 0, readHeadline(food, line)).verdict, 'true', line);
   const skipped = buildCase('x', sources, out([march, april])); assert.match(skipped.warnings.join(), /any figure from “Fix”/);
   const bad = buildCase('x', sources, out([march, { ...april, value: 999 }])); assert.equal(bad.readings.length, 1); assert.match(bad.warnings.join(), /999/);
   assert.throws(() => buildCase('x', sources, out([{ ...march, source: 's1', quote: 'cut waste by 30%', value: 30 }])), /no figures/); assert.throws(() => buildCase('x', sources, {}), /places/);
