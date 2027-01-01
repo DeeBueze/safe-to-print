@@ -81,3 +81,7 @@ test('a near miss by one report is a slip, and a real difference is not', () => 
   assert.equal(go(15.5), 'credited'); assert.equal(go(12), 'doubt'); assert.equal(go(15.5, 2), 'doubt'); assert.equal(go(15.5, 3, {}), 'doubt');
 });
 test('one weak line does not make an event disputed', () => { assert.equal(event([news(1, 'Sam Star was not seen dead or alive.')], [{}], ['contradicts']).j.overall, 'none'); });
+test('a page about something else is not a limit on the claim', () => {
+  const go = missing => event([news(1, 'Sam Star joins a new show, his manager told us.')], [boss], ['narrower']).f && run('Sam Star is dead', [news(1, 'Sam Star joins a new show, his manager told us.')], { parts: [{ quote: 'Sam Star is dead', type: 'event' }], sources: [{ id: 'n1', kind: 'story' }], evidence: [E(0, 'n1', 'narrower', 'Sam Star joins a new show', { missing })] }).j.overall;
+  assert.equal(go('It does not say Sam Star is dead.'), 'none'); assert.equal(go('It only discusses a new show.'), 'none'); assert.equal(go('Only in the first season.'), 'narrow');
+});

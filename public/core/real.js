@@ -90,6 +90,8 @@ export function cleanTrace(headline, sources, out) {
     const rounded = e.stance === 'narrower' && /round|decimal|exact(ly)? |rather than|instead of/i.test(str(e.missing)) && numbersIn(str(e.missing)).every(x => same(x, num(e.number)) || same(x, part.number)) && part.number !== null && num(e.number) !== null && matches(part.number, part.how, num(e.number)) && !['other', 'opposite'].includes(again);
     let number = num(e.number), stance = rounded ? 'supports' : settle(e.stance, again), note = '', sum = null;
     if (!stance) { unsure++; continue; }
+    // "It does not say that" is no limit on the claim. The page is about something else.
+    if (stance === 'narrower' && /\b(it|this|that|page|quote|article|source|report) (does not|doesn't|did not|only) (actually )?(say|state|mention|claim|confirm|discuss|talk|cover|describe)/i.test(str(e.missing))) { unsure++; continue; }
     if (before > 0 && after !== null && states(quote, before) && states(quote, after)) { number = Math.abs((after - before) / before * 100); sum = [before, after]; }
     else if (number !== null && !states(quote, number)) number = null;
     if (number === null && part.number !== null && states(quote, part.number)) number = part.number;
