@@ -31,6 +31,7 @@ ${DATA}`, user: `Case: ${JSON.stringify(frame)}\nOrigins: ${JSON.stringify(origi
 - Use only these facts and these numbers. Do not calculate new ones.
 - Keep each number with its question: say "per ..." for a rate, and "in total" for a total. Name the place, or say both or all.
 - If two facts about the same place point in opposite directions, the headline must give both.
+- Use calm verbs such as used, fell or rose. Never slashed, soared or an exclamation mark.
 - No causes, no praise, no predictions, no "this year". At most 20 words each.
 - Make them differ: one plain, one lively, one that gives the actual amounts.
 Reply with JSON: {"headlines": string[]}`, user: `Case: ${JSON.stringify(frame)}\nFacts: ${JSON.stringify(facts)}\nA safe version: ${safest}`, temperature: 0.7, patience: 9000 }),
@@ -38,9 +39,9 @@ Reply with JSON: {"headlines": string[]}`, user: `Case: ${JSON.stringify(frame)}
   own: ({ headline, sources }) => ({ system: `You organise documents so that a headline can be checked. Do not judge the headline and do no sums.
 The records compare two periods, an earlier (1) and a later (2), for one or more places.
 Reply with JSON: {"company": string, "place_word": string, "places_word": string, "places": string[], "places_complete": boolean, "use": {"noun": string, "unit": string, "synonyms": string[], "is_produced": boolean}, "output": {"noun": string, "unit": string, "one": string, "synonyms": string[]} | null, "readings": [{"place": string, "what": "use"|"output", "period": 1|2, "value": number, "source": source id, "quote": string, "is_correction": boolean}], "origins": string[], "stories": [{"id": source id, "based_on": source id or origin name or null, "quote": string, "fine_print": null}]}
-- use: the main thing the headline is about, such as water, emissions, cost or complaints. is_produced is true for things given off, like emissions. output: what it could be divided by, such as cloth, parcels or customers.
+- use: the main thing the headline is about, such as water, emissions, cost or complaints. is_produced is true for things given off, like emissions. output: what use could be divided by, such as cloth, parcels or customers. If any record counts such a thing, fill output in, even if the headline never mentions it. null only if no record does.
 - place_word and places_word: singular and plural, such as mill and mills. places: short names exactly as written. places_complete: true only if a source says these are all the places.
-- readings: every figure found in sources of kind "record". Copy value from the text. quote is the exact text that contains it. is_correction is true only if that source says it corrects or replaces an earlier figure. Never take readings from sources of kind "story". Leave out figures that do not fit the two periods.
+- readings: every figure found in sources of kind "record", for use AND for output. Go through each record in turn: a record of customers, parcels or cloth gives output readings. Copy value from the text. quote is the exact text that contains it. is_correction is true only if that source says it corrects or replaces an earlier figure. Never take readings from sources of kind "story". Leave out figures that do not fit the two periods.
 - origins: short names of studies, trials or data that stories say their number came from, if they are not among the sources.
 - stories: one entry for each source of kind "story". quote is the exact words that say where the number came from.
 ${DATA}`, user: `Headline: """${headline}"""\nSources: ${JSON.stringify(sources)}`, temperature: 0 }),

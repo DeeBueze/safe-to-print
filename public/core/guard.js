@@ -5,7 +5,7 @@ import { loose, readHeadline } from './reader.js';
 const text = (v, n = 200) => typeof v === 'string' ? v.trim().slice(0, n) : '';
 const n = v => v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
 const plain = s => String(s).replaceAll(',', '').toLowerCase();
-const WORDS = { 50: /\bhal(f|v)/, 100: /\bdoubl/, 25: /\bquarter\b/, 33: /\bthird\b/, 75: /\bthree[- ]quarters\b/, 200: /\btripl/ };
+const WORDS = { 5: /\btwentieth|\bfive\b/, 10: /\btenth\b|\bten\b/, 20: /\bfifth\b|\btwenty\b/, 40: /\btwo[- ]fifths\b|\bforty\b/, 67: /\btwo[- ]thirds\b/, 50: /\bhal(f|v)/, 100: /\bdoubl/, 25: /\bquarter\b/, 33: /\bthird\b/, 75: /\bthree[- ]quarters\b/, 200: /\btripl/ };
 const hasNumber = (t, v) => new RegExp(`(^|[^\\d.])${String(v).replace('.', '\\.')}(?![\\d]|\\.\\d)`).test(plain(t)) || !!WORDS[Math.round(v)]?.test(plain(t));
 
 // A headline the AI turned into claims. A number that is not in the headline, or a
@@ -88,7 +88,7 @@ export function buildCase(headline, sources, out) {
   const origins = (Array.isArray(out.origins) ? out.origins : []).map((o, i) => ({ id: `o${i + 1}`, name: text(o, 60) })).filter(o => o.name).slice(0, 6).map(o => ({ ...o, words: esc(o.name) }));
   const c = { id: 'own', company: text(out.company, 40) || 'The company', placeWord: text(out.place_word, 20) || 'site', placesWord: text(out.places_word, 20) || 'sites', length: 'the two periods in your records', open: out.places_complete !== true, places, use, output, headline,
     steps: [{ at: 0, name: 'Now', title: 'Your story', news: 'Checked against the records you pasted.' }], readings: keep, docs, origins, tries: [headline], warnings: [
-      ...clashes.map(x => `Two records disagree, so neither is used. ${x}.`), ...(dropped.length ? [`Left out because I could not match them to a place, a period and a quote: ${dropped.slice(0, 5).join(', ')}.`] : [])] };
+      ...clashes.map(x => `Two records disagree, so neither is used. ${x}.`), ...docs.filter(d => d.kind === 'record' && /\d/.test(d.text) && !readings.some(r => r.doc === d.id)).map(d => `I did not use any figure from “${d.name}”. Check whether it matters.`), ...(dropped.length ? [`Left out because I could not match them to a place, a period and a quote: ${dropped.slice(0, 5).join(', ')}.`] : [])] };
   const back = new Map([...docs.map(d => [d.id, d.id]), ...origins.map(o => [o.name.toLowerCase(), o.id])]);
   c.trace = cleanStories(c, { stories: (Array.isArray(out.stories) ? out.stories : []).map(s => ({ ...s, based_on: back.get(String(s.based_on).toLowerCase()) })) }) || { links: {}, small: {} };
   return c;

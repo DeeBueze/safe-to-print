@@ -26,6 +26,7 @@ test('an AI reading is refused when it invents, drops or misplaces', () => {
   assert.equal(cleanReading(r, 'Riverloom used 15% less water', good), null); // 5 is not 15
   assert.equal(cleanReading(r, 'Riverloom used 5% less water, East 20% more', good), null); // dropped a number
   assert.equal(cleanReading(r, 'Riverloom used 5% less water', { claims: [{ ...good.claims[0], place: 'north' }] }), null);
+  assert.ok(cleanReading(r, 'Riverloom trims water by a twentieth', good)); assert.equal(cleanReading(r, 'Riverloom trims water by a tenth', good), null);
   const each = cleanReading(r, 'Each mill used 5% less water', { claims: [{ ...good.claims[0], place: 'each' }] }); assert.deepEqual(each.claims.map(x => x.place), ['east', 'west']); assert.equal(check(r, 2, each).verdict, 'wrong');
   assert.equal(cleanReading(r, 'x', null), null); assert.equal(cleanReading(r, 'x', { claims: 'no' }), null);
   const extra = cleanReading(r, 'Riverloom used 5% less water because of a 2 day strike', good); assert.ok(extra.other.length); assert.equal(check(r, 2, extra).verdict, 'extra');
@@ -44,6 +45,7 @@ test('a pasted story is built only from quoted figures in original records', () 
   const c = buildCase('Lumo cut waste by 30%', sources, out([march, april, fix]));
   assert.equal(check(c, 0, readHeadline(c, 'Lumo cut waste by 30%')).verdict, 'wrong'); assert.equal(check(c, 0, readHeadline(c, 'Lumo waste rose 10%')).verdict, 'true'); assert.equal(c.trace.links.s1, 'o1');
   const clash = buildCase('x', sources, out([march, april, { ...fix, is_correction: false }])); assert.match(clash.warnings[0], /disagree/); assert.equal(check(clash, 0, readHeadline(clash, 'Lumo waste rose 10%')).verdict, 'unknown');
-  const bad = buildCase('x', sources, out([march, { ...april, value: 999 }])); assert.equal(bad.readings.length, 1); assert.match(bad.warnings[0], /999/);
+  const skipped = buildCase('x', sources, out([march, april])); assert.match(skipped.warnings.join(), /any figure from “Fix”/);
+  const bad = buildCase('x', sources, out([march, { ...april, value: 999 }])); assert.equal(bad.readings.length, 1); assert.match(bad.warnings.join(), /999/);
   assert.throws(() => buildCase('x', sources, out([{ ...march, source: 's1', quote: 'cut waste by 30%', value: 30 }])), /no figures/); assert.throws(() => buildCase('x', sources, {}), /places/);
 });
