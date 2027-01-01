@@ -127,8 +127,8 @@ On Render: New, Web Service, choose this repository, and it reads `render.yaml`.
 | You must drink 8 glasses of water a day | Looks false | Right |
 | Nigeria's inflation rate fell to 15% in December 2025 | Reported from a good source | Right, after two fixes. First it objected to rounding 15.15%, then one paper's different figure made it look disputed |
 | Your attention span is now 8 seconds, shorter than a goldfish | Disputed, and not shown | Fair, after a fix. At first it found too few quotes |
-| Humans now have a shorter attention span than a goldfish | The original backs this | Wrong. A news headline passed as the original. Now a page must speak as the one who did the work. Not yet tried again live |
-| Nigeria will win the 2030 World Cup | Leaves out something important | Wrong. It should be "Not enough to tell". Fixed in the code, not yet tried again live |
+| Humans now have a shorter attention span than a goldfish | Disputed, and not shown | Fair, after a fix. At first a news headline passed as the original |
+| Nigeria will win the 2030 World Cup | Not enough to tell | Right, after two fixes. At first it took pages about qualifying as evidence |
 
 Each check took about 10 to 17 seconds. We also asked the question bar 14 questions on the live site. None of the answers was wrong, and one question it could have answered got "the reports do not say". That one now works.
 
