@@ -1,0 +1,15 @@
+# Tells Render how to host this project. The AI key is asked for, never stored here.
+services:
+  - type: web
+    name: safe-to-print
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: GEMINI_API_KEY
+        sync: false

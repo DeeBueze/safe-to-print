@@ -1,0 +1,14 @@
+{
+  "name": "safe-to-print",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Checks a headline against the original records: what it claims, what the figures show, and the strongest line you can print now.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test",
+    "bench": "node bench/compare.js",
+    "eval": "node bench/live-ai.js"
+  }
+}
