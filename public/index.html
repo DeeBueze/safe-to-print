@@ -15,10 +15,11 @@
   <span id="mode">Checking AI…</span>
   <button id="look" type="button"><span id="look-name">Light mode</span></button>
 </nav>
-<header>
+<header><div>
   <h1>Five stories say 40%.<br><em>Can you print it?</em></h1>
-  <p class="lead">Five articles can repeat one mistake. This desk finds where a number started, checks it against the original records, and gives you the strongest headline you can defend right now.</p>
-  <div class="row"><button class="main" id="play" type="button">Play the story</button><a class="button" href="#own">Check your own headline</a></div>
+  <p class="lead">Five articles can copy one mistake. This desk follows the number back to its source, checks the original records, and gives you the strongest line you can print.</p>
+  <div class="row"><button class="main" id="play" type="button">Play the story</button><a class="button" href="#own">Check your own headline</a></div></div>
+  <div id="front" aria-label="The headline before and after checking"><div class="mast"><b>The Front Page</b><span id="front-note"></span></div><p id="front-line"></p><div id="front-stamp"></div><div class="columns" aria-hidden="true"><i></i><i></i><i></i></div></div>
 </header>
 
 <main>
@@ -31,11 +32,9 @@
     <div id="verdict" aria-live="polite"></div>
     <div id="reading"></div>
     <div id="life"></div>
-    <h3 class="quiet">Small changes in wording, different questions</h3>
-    <div id="tries" class="chips"></div>
   </div>
   <div class="card lit">
-    <h2>The strongest line you can print now</h2>
+    <p id="news2" aria-hidden="true"></p><h2>The strongest line you can print now</h2>
     <p id="best" aria-live="polite"></p>
     <div id="rests"></div>
     <div id="need"></div>
@@ -46,6 +45,8 @@
 
 <section><h2 id="charts-title">Same records, three questions</h2><p class="sub" id="charts-sub"></p><div id="charts"></div>
   <details class="card" id="table-box"><summary>See every number and the record it came from</summary><div id="table"></div></details></section>
+
+<section id="tries-box"><h2>Change a few words, change the question</h2><p class="sub">Press one and see what happens to the verdict.</p><div id="tries" class="chips"></div></section>
 
 <section id="records-box"><h2>What is on the desk</h2><p class="sub">Only original records count as proof. A corrected file replaces the old one, however many people cite the old one.</p><div id="records"></div><p id="expert" class="card" hidden></p></section>
 

@@ -1,5 +1,5 @@
 // Everything the AI returns passes through here before it is used.
-import { check } from './engine.js';
+import { check, groupBy } from './engine.js';
 import { loose, readHeadline } from './reader.js';
 
 const text = (v, n = 200) => typeof v === 'string' ? v.trim().slice(0, n) : '';
@@ -78,7 +78,7 @@ export function buildCase(headline, sources, out) {
   });
   // Two records for one box: a stated correction wins. Otherwise neither is used.
   const keep = [];
-  for (const [, g] of Map.groupBy(readings, r => `${r.place}|${r.what}|${r.period}`)) {
+  for (const [, g] of groupBy(readings, r => `${r.place}|${r.what}|${r.period}`)) {
     const values = new Set(g.map(r => r.value)), fixes = g.filter(r => r.fix);
     if (values.size === 1) keep.push(g[0]);
     else if (new Set(fixes.map(r => r.value)).size === 1) { const old = g.filter(r => !r.fix); keep.push(old[0], { ...fixes[0], replaces: old[0].id }); }

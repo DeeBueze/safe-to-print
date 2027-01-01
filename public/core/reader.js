@@ -72,7 +72,7 @@ export function readHeadline(c, original) {
     if (!way && percent !== null && prev) way = prev.way; // "40% at East and 13% at West"
     if (!way && percent !== null) { flag(pc?.[0] || p, 'I could not tell if this means up or down.', true); continue; }
     if (!way && !numbers) continue;
-    if ((DOWN.test(rest) && UP.test(rest)) || (use.test(rest) && made.test(rest))) flag(p, 'This says two things at once, and the word rules can only check one. Split it with a comma and “but”.', true);
+    if ((DOWN.test(rest) && UP.test(rest)) || (use.test(rest) && new RegExp(`\\b(${c.output.words})\\b`, 'i').test(rest.replace(/^\s*of \w+|\s{2,}of \w+/, '')))) flag(p, 'This says two things at once, and the word rules can only check one. Split it with a comma and “but”.', true);
     const wide = new RegExp(`\\b(both|all|across|company|whole|combined|${c.placesWord}|factories|sites)\\b`, 'i').test(p) || p.toLowerCase().includes(c.company.toLowerCase());
     const measure = rate.test(p) ? 'rate' : use.test(p) ? 'use' : made.test(p) ? 'output' : prev?.measure && !/\b(total|overall)\b/i.test(p) ? prev.measure : 'use';
     // "Each mill", "neither mill" and "both mills used less" claim it of every one.

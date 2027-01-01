@@ -7,6 +7,8 @@
 //            units), before and after (the amount in each period) if stated
 // Two claims with the same percentage can be different questions. Keeping the
 // question attached to the number is what this project is about.
+// Map.groupBy, for browsers and Node versions that lack it.
+export const groupBy = (list, key) => list.reduce((m, x) => { const k = key(x); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); return m; }, new Map());
 export const fmt = n => (Math.round(n * 100) / 100).toLocaleString('en-GB');
 const pctText = p => `${fmt(Math.round(Math.abs(p) * 10) / 10)}%`;
 const CELLS = { use: ['use'], output: ['output'], rate: ['use', 'output'] };
@@ -79,7 +81,7 @@ const moved = (c, place, m, r) => {
 export const cellName = (c, x) => !x.place ? `a full list of ${c.company}'s ${c.placesWord}` : `${c.places.find(p => p.id === x.place).name} ${c[x.what].noun} (period ${x.period + 1})`;
 // "West mill water, both periods" reads better than two lines.
 export function gaps(c, missing) {
-  const by = Map.groupBy(missing, x => x.place ? `${x.place}|${x.what}` : '');
+  const by = groupBy(missing, x => x.place ? `${x.place}|${x.what}` : '');
   return [...by].map(([k, list]) => !k ? cellName(c, list[0]) : list.length === 2 ? `${c[list[0].what].noun} figures for ${placeName(c, list[0].place)}` : cellName(c, list[0]));
 }
 const join = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;

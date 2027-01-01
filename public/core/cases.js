@@ -37,7 +37,7 @@ export const riverloom = {
     { id: 'uni', kind: 'check', name: 'University team', at: 3, text: 'We have verified the number of metres of cloth the East mill produced in both periods.', confirms: { place: 'east', what: 'output' } },
   ],
   origins: [{ id: 'pilot', name: 'East mill pilot', words: 'pilot' }],
-  tries: ['Riverloom cut water use by 40% across its factories.', 'East mill used 40% less water.', 'East mill used 40% less water per metre of cloth.', 'Riverloom used 20% less water.', 'Riverloom used 5% less water in total.', 'Riverloom used less water for each metre of cloth across both mills.'],
+  tries: ['Riverloom cut water use by 40% across its factories.', 'East mill used 40% less water.', 'East mill used 40% less water per metre of cloth.', 'Riverloom used 20% less water.', 'Riverloom used 5% less water in total.', 'Each Riverloom mill used less water.', 'Riverloom used less water per metre of cloth.'],
 };
 
 // "Beyond this case": the same engine with other words and other numbers.

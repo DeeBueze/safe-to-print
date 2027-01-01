@@ -41,10 +41,13 @@ npm run eval       # compares AI and word rules at reading headlines, needs a ke
 
 Set `GEMINI_API_KEY`, `OPENAI_API_KEY` or `MISTRAL_API_KEY` for live AI. Without one, simple word rules take over and the label at the top says so.
 
+On Render: New, Web Service, choose this repository, and it reads `render.yaml`. Add one AI key under Environment. After each later upload, press Manual Deploy.
+
 ## What was measured
 
 - **Checking**, 20,000 random cases with gaps, copies and corrections, against a separate brute-force judge (`bench/compare.js`): checking the records gave the right verdict 100% of the time, trusting the most-cited file 92.7%, counting agreeing stories 27.5%. Counting approved a headline it should not have in 66.4% of cases, trusting the most-cited file in 6.1%, checking the records in none. The cases are invented, so this shows how the methods differ, not how often real papers are wrong.
-- **Reading, word rules only**: 23 of 24 headlines they were tuned on, and 10 of 16 new ones. One more fix after that brought the new set to 12. This is why live AI matters. Live AI has not been measured yet.
+- **Reading, word rules only** (`bench/headlines.js`): 22 of 24 headlines they were tuned on and 11 of 16 others. This is why live AI matters. Live AI has not been measured yet.
+- **Trick headlines** (`bench/awkward.js`): we wrote 89 headlines meant to fool the word rules, such as "each mill used less water" or "experts confirm". 40 first got a verdict we did not accept. We changed the rules so that a headline with a word they do not know is never called safe, then added 14 more. All 103 now get a fair verdict and run as tests. They were used to fix the rules, so they do not show how the rules do on headlines nobody has tried.
 
 ## Limits
 

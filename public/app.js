@@ -40,9 +40,12 @@ async function wake() {
   if (!server && window.claude?.use) window.claude.use('sample').then(s => { claude = s; health(); }).catch(() => {});
 }
 
+// Grow the box to fit the headline.
+function fitBox() { const b = $('headline'); b.style.height = 'auto'; b.style.height = `${b.scrollHeight + 2}px`; }
+$('headline').oninput = fitBox;
 async function read(text, { quick = false, pressed = true } = {}) {
   text = text.trim(); if (!text) return;
-  const mine = ++turn; headline = text; $('headline').value = text; second = '';
+  const mine = ++turn; headline = text; $('headline').value = text; fitBox(); second = '';
   const rules = readHeadline(c, text); reading = rules; by = ''; draw();
   if (quick) return;
   $('check').disabled = true; $('check').textContent = 'Reading…';
@@ -67,7 +70,7 @@ function draw() {
 function drawSteps() {
   if ($('steps').dataset.case !== c.id + c.headline) { $('steps').dataset.case = c.id + c.headline; $('steps').innerHTML = c.steps.map((s, i) => `<li><button type="button" data-i="${i}"><b>${esc(s.name)}</b><small>${esc(s.title)}</small></button></li>`).join(''); }
   [...$('steps').querySelectorAll('button')].forEach((b, i) => { b.toggleAttribute('aria-current', i === step); b.classList.toggle('done', i <= step); });
-  $('news').textContent = c.steps[step].news;
+  $('news').textContent = $('news2').textContent = c.steps[step].news;
 }
 
 const PICK = () => ({ measure: [['use', E.measureName(c, 'use')], ['rate', E.rateName(c)], ['output', E.measureName(c, 'output')]], place: [['all', `the whole company`], ...c.places.map(p => [p.id, E.placeName(c, p.id)])], way: [['down', 'went down'], ['up', 'went up'], ['same', 'did not change'], ['', 'changed']] });
@@ -97,6 +100,14 @@ function morph(el, text) {
     s.animate(o ? [{ transform: `translate(${o.r.left - r.left}px,${o.r.top - r.top}px)` }, { transform: 'none' }] : [{ transform: 'translateY(.7em)', opacity: 0, filter: 'blur(6px)' }, { transform: 'none', opacity: 1, filter: 'none' }], { duration: 700, delay: o ? 100 : 250 + i * 35, easing: 'cubic-bezier(.3,1,.3,1)', fill: 'backwards' });
   });
   for (const { s, r } of old.values()) { s.classList.add('gone'); s.setAttribute('aria-hidden', 'true'); s.style.cssText = `left:${r.left - frameBox.left}px;top:${r.top - frameBox.top}px`; el.append(s); s.animate([{ opacity: 1 }, { transform: 'translateY(-.7em)', opacity: 0, filter: 'blur(6px)' }], { duration: 350, fill: 'forwards' }).onfinish = () => s.remove(); }
+}
+// The front page at the top tells the whole point in a few seconds.
+async function frontPage() {
+  const go = frontPage.go = (frontPage.go || 0) + 1, last = c.steps.at(-1).at, line = $('front-line'), n = c.docs.filter(d => d.kind === 'story').length, best = E.strongest(c, last).text;
+  const show = (text, note, v) => { morph(line, text); $('front-note').textContent = note; $('front-stamp').innerHTML = v ? stamp(v) : ''; }, mine = () => go === frontPage.go;
+  show(c.headline, n ? `${n} ${n === 1 ? 'story says' : 'stories say'} so` : 'First draft'); await wait(2200); if (!mine()) return;
+  show(c.headline, 'Checked against the records', E.check(c, last, readHeadline(c, c.headline)).verdict); await wait(2600); if (!mine() || !best) return;
+  show(best, 'What the records support', 'true');
 }
 function drawBest() {
   const b = E.strongest(c, step);
@@ -264,7 +275,8 @@ function open(next) {
 }
 function drawTries() {
   $('tries').innerHTML = c.tries.map(t => `<button type="button">${esc(t)}</button>`).join('');
-  $('tries').querySelectorAll('button').forEach(b => b.onclick = () => read(b.textContent));
+  $('tries').querySelectorAll('button').forEach(b => b.onclick = () => { read(b.textContent); document.querySelector('.desk').scrollIntoView(); });
+  $('tries-box').hidden = c.tries.length < 2; frontPage();
   $('play').hidden = c.steps.length < 2;
   document.querySelector('header h1').innerHTML = c.id === 'own' ? 'Your story.<br><em>Can you print it?</em>' : `${c.id === 'riverloom' ? 'Five stories say 40%.' : 'Three stories say 25%.'}<br><em>Can you print it?</em>`;
 }
@@ -299,7 +311,7 @@ function look(v) { document.documentElement.dataset.look = v; $('look-name').tex
 let seen = false, eye;
 function watch() { eye?.disconnect(); eye = new IntersectionObserver(x => { if (x[0].isIntersecting && !seen) { seen = true; runTrace(); } }, { threshold: 0.5 }); eye.observe($('stories')); }
 document.addEventListener('pointerover', e => { const s = e.target.closest?.('[data-tip]'), t = $('tip'); t.hidden = !s; if (s) { t.textContent = s.dataset.tip; const r = s.getBoundingClientRect(); t.style.left = `${Math.min(innerWidth - 250, Math.max(8, r.left - 40))}px`; t.style.top = `${Math.max(8, r.top - 46)}px`; } });
-let sizing; addEventListener('resize', () => { clearTimeout(sizing); sizing = setTimeout(() => { drawCharts(); if (seen && $('stage').classList.contains('in')) runTrace(); }, 250); });
+let sizing; addEventListener('resize', () => { clearTimeout(sizing); sizing = setTimeout(() => { fitBox(); drawCharts(); if (seen && $('stage').classList.contains('in')) runTrace(); }, 250); });
 
 const other = document.createElement('button'); other.type = 'button'; other.textContent = 'Try a second story'; other.onclick = () => { const next = c.id === 'riverloom' ? CASES.swiftlane : CASES.riverloom; open(next); other.textContent = next.id === 'riverloom' ? 'Try a second story' : 'Back to the first story'; }; document.querySelector('header .row').append(other);
 look(document.documentElement.dataset.look); drawTries(); draw(); drawStories(); watch(); wake().then(() => read(headline, { pressed: false }));
