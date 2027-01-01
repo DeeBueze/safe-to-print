@@ -36,10 +36,10 @@ test('one check from start to finish', async () => {
 });
 test('it goes looking for the original that everyone credits', async () => {
   const lab = 'The Lab studied 900 people. Coffee drinkers slept twelve per cent less. '.repeat(5), asked = [];
-  const think = async (job, x) => { if (job === 'origin') return { sources: x.sources.map(s => s.text.startsWith('The Lab studied') ? { id: s.id, publisher: 'The Lab', kind: 'original' } : { id: s.id, kind: 'story', based_on: { id: x.sources.find(o => o.text.startsWith('The Lab studied'))?.id, name: 'The Lab', quote: 'the lab said on Monday' } }) };
+  const think = async (job, x) => { if (job === 'origin') return { claim_type: 'measure', sources: x.sources.map(s => s.text.startsWith('The Lab studied') ? { id: s.id, publisher: 'The Lab', kind: 'original' } : { id: s.id, kind: 'story', based_on: { id: x.sources.find(o => o.text.startsWith('The Lab studied'))?.id, name: 'The Lab', quote: 'the lab said on Monday' } }) };
     if (job === 'second') return { answers: x.pairs.map(p => ({ n: p.n, relation: 'same' })) }; const o = x.sources.find(s => s.text.startsWith('The Lab studied')); return { parts: [{ quote: x.headline }], evidence: [{ part: 0, source: o.id, stance: 'supports', quote: 'Coffee drinkers slept twelve per cent less' }] }; };
-  const r = await check({ claim: 'Coffee costs you sleep', sources: [] }, () => {}, { ask: think, label, page: null, hard: null, search: async (q, n, exact) => { asked.push(q); return exact ? [{ url: 'https://lab.org/study', text: lab }] : [{ url: 'https://one.com/a', text: para }, { url: 'https://two.com/b', text: para }]; } });
-  assert.equal(asked[1], 'The Lab Coffee costs you sleep'); assert.equal(judge(r.file).overall, 'backed'); assert.equal(judge(r.file).roots.length, 1); assert.equal(r.file.sources[2].name, 'The Lab');
+  const r = await check({ claim: 'Coffee costs you sleep', sources: [] }, () => {}, { ask: think, label, page: null, hard: null, search: async (q, n, exact) => { asked.push(q); return q.includes('fact check') ? [] : exact ? [{ url: 'https://lab.org/study', text: lab }] : [{ url: 'https://one.com/a', text: para }, { url: 'https://two.com/b', text: para }]; } });
+  assert.equal(asked[2], 'The Lab Coffee costs you sleep'); assert.equal(judge(r.file).overall, 'backed'); assert.equal(judge(r.file).roots.length, 1); assert.equal(r.file.sources[2].name, 'The Lab');
 });
 test('the server: progress, sharing, limits and memory', async t => {
   const reply = { parts: [{ quote: 'Coffee costs you sleep' }], sources: [{ id: 's1', kind: 'original' }], evidence: [{ part: 0, source: 's1', stance: 'supports', quote: 'Coffee drinkers slept twelve per cent less' }] };

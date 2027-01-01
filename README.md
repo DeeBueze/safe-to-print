@@ -9,13 +9,14 @@ Paste a headline. Safe to Print follows it back to where it started, shows what 
 
 ## How a real claim is checked
 
-1. **The server reads the pages** (`server/read.js`), and looks for more if fewer than four are given (`server/find.js`).
+1. **The server reads the pages** (`server/read.js`), and looks for more, and for anyone who already checked the claim, if fewer than four are given (`server/find.js`).
 2. **AI points at words**, in three short jobs. One finds who each page credits. If nobody here is that source, the server looks for its own page. One finds the exact quote that backs each part of the claim, goes against it, or backs only something narrower. One reads each quote again without seeing the first answer, and a quote they disagree on counts for less or not at all. None of them is asked for a verdict.
 3. **Code checks and decides** (`public/core/real.js`). A quote that is not on the page is thrown out. Code compares the numbers and works out percentages from before and after figures. Then it gives the verdict.
 
 Rules that matter:
 - **Ten copies are one source.** Pages that lead to the same place count once.
-- **Only an original can back a claim.** If every page is a retelling, the answer is "repeated, not proven", and the page names what nobody has shown.
+- **A figure needs its original.** If every page is a retelling, we say the source was not found, and name what nobody has shown. That does not mean it is false.
+- **An event needs people who would know.** A death or an election is confirmed when at least three separate sites report it, one of them quotes family, a spokesperson or an official, or is a reference work, and nobody credible denies it. A rumour that only cites a viral post stays unconfirmed, and one that people have checked and denied "looks false".
 - **A withdrawn source stops counting**, however many people still cite it.
 - **We never say "true".** We say what the given sources support. Pasted text is always marked, because it could be made up.
 - **People can disagree.** Anyone can change what a source is. The verdict updates, and the result says a reader changed it.

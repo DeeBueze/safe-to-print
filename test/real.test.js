@@ -56,3 +56,22 @@ test('a second reader must agree, and a contradiction needs both', () => {
   assert.equal(go('supports', 'same'), 'backed'); assert.equal(go('supports', 'narrower'), 'narrow'); assert.equal(go('narrower', 'same'), 'narrow'); assert.equal(go('contradicts', 'other'), 'none'); assert.equal(go('contradicts', 'narrower'), 'none'); assert.equal(go('contradicts', 'opposite'), 'against'); assert.equal(go('supports', 'opposite'), 'none'); assert.equal(go('supports', 'rubbish'), 'none');
 });
 test('a page is named after its publisher only if that shows', () => { const name = (p, s = {}) => run(claim, [{ ...study, url: 'https://www.time.com/x', name: 'time.com', ...s }], { ...base, sources: [{ id: 'lab', publisher: p }] }).f.sources[0].name; assert.equal(name('TIME'), 'TIME'); assert.equal(name('BBC'), 'time.com'); assert.equal(name('BBC', { url: null, name: 'Me' }), 'Me'); });
+// Everyday facts: reports from several sites, with or without someone who would know.
+const news = (n, text, url) => S(`n${n}`, text, { url: url || `https://paper${n}.com/x` }), died = 'Sam Star has died, his manager told us.';
+const event = (sources, kinds, stances, type = 'event') => run('Sam Star is dead', sources, { parts: [{ quote: 'Sam Star is dead', type }], sources: sources.map((s, i) => ({ id: s.id, kind: 'story', ...kinds[i] })), evidence: sources.map((s, i) => E(0, s.id, stances[i] || 'supports', s.text.slice(0, 18))) });
+const boss = { based_on: { name: 'his manager', knows: true, quote: 'his manager told us' } };
+test('a true, well-known event is confirmed by people who would know', () => {
+  const three = [1, 2, 3].map(n => news(n, died)); assert.equal(event(three, [boss, {}, {}], []).j.overall, 'confirmed'); assert.equal(event(three, [boss, {}, {}], [], 'fact').j.overall, 'confirmed');
+  assert.equal(event([...three.slice(1), news(4, died, 'https://en.wikipedia.org/wiki/Sam_Star')], [], []).j.overall, 'confirmed'); assert.match(sayInstead(event(three, [boss, {}, {}], []).f).text, /^n1, crediting his manager: “Sam Star has died/);
+  assert.equal(event(three, [boss, {}, {}], [], 'measure').j.overall, 'credited'); // a figure still needs its original
+});
+test('copies, one site and pasted text do not confirm a rumour', () => {
+  const r = 'Sam Star has died, a viral post says.', post = { based_on: { name: 'a viral post', knows: false, quote: 'a viral post says' } };
+  assert.equal(event([1, 2, 3, 4, 5].map(n => news(n, r)), Array(5).fill(post), []).j.overall, 'repeated'); assert.equal(event([1, 2, 3].map(n => news(n, died, 'https://one.com/' + n)), [boss, boss, boss], []).j.overall, 'repeated');
+  assert.equal(event([1, 2, 3].map(n => ({ ...news(n, died), url: null, from: 'paste' })), [boss, boss, boss], []).j.overall, 'repeated');
+});
+test('a rumour that was checked looks false, and a real dispute stays open', () => {
+  const no = n => news(n, 'Sam Star is alive, his manager told us.'), yes = n => news(n, 'Sam Star has died, a viral post says.'), check = { kind: 'check' };
+  assert.equal(event([no(1)], [check], ['contradicts']).j.overall, 'denied'); assert.equal(event([yes(1), yes(2), no(3), no(4)], [{}, {}, check, boss], ['supports', 'supports', 'contradicts', 'contradicts']).j.overall, 'denied'); assert.match(sayInstead(event([no(1)], [check], ['contradicts']).f).text, /^This looks false/);
+  assert.equal(event([1, 2, 3].map(n => news(n, died)).concat(no(4)), [boss, {}, {}, check], ['supports', 'supports', 'supports', 'contradicts']).j.overall, 'doubt');
+});

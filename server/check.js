@@ -28,8 +28,9 @@ export async function check({ claim, sources }, tell, { ask, label, maySearch = 
   for (const [i, s] of sources.filter(s => s.text).entries()) add({ name: s.name || `Pasted text ${i + 1}`, text: s.text, url: null }, 'paste');
   if (got.length < 4 && maySearch()) {
     tell({ doing: 'Looking for more reports, and the original' });
-    const more = await search(headline, MOST - got.length).catch(() => []);
-    await Promise.all(more.slice(0, MOST - got.length).map(async m => { try { goodUrl(m.url); if (seen.has(same(m.url))) return; add(m.text?.length > 200 ? m : await read(m.url), 'search'); } catch { /* a page we found ourselves and cannot open is no loss */ } }));
+    // One search for reports, and one for anyone who checked it, so rumours meet their denials.
+    const room = MOST - got.length, [plain, checked] = await Promise.all([search(headline, room).catch(() => []), search(`${headline} true or false fact check`, 3, true).catch(() => [])]), more = [...plain.slice(0, Math.max(2, room - 2)), ...checked, ...plain.slice(Math.max(2, room - 2))];
+    await Promise.all(more.slice(0, room).map(async m => { try { goodUrl(m.url); if (seen.has(same(m.url))) return; add(m.text?.length > 200 ? m : await read(m.url), 'search'); } catch { /* a page we found ourselves and cannot open is no loss */ } }));
   }
   if (!got.length) throw Object.assign(new Error(skipped.length ? `I could not read any page. ${skipped.join('. ')}. Try pasting the text.` : 'I found no pages about this. Add a link or paste some text.'), { code: 422 });
   const listed = () => got.slice(0, MOST + 2).map((g, i) => ({ id: `s${i + 1}`, name: g.name.slice(0, 70), url: g.url || null, from: g.from, ...(g.asked && { asked: true }), ...(g.when && { date: g.when }), text: passages(g.text, headline) }));
@@ -37,7 +38,7 @@ export async function check({ claim, sources }, tell, { ask, label, maySearch = 
   tell({ doing: 'Following it back to where it started' });
   let list = listed(), from = await trace(list), again2 = null;
   // Everyone credits someone whose own page is not here? Go and look for that page.
-  const gone = missingIn(headline, list, from);
+  const gone = from?.claim_type === 'measure' ? missingIn(headline, list, from) : null;
   if (gone && maySearch()) {
     tell({ doing: `They credit ${gone}. Looking for its own page` }); const before = got.length;
     const more = await search(`${gone} ${headline}`, 4, true).catch(() => []);

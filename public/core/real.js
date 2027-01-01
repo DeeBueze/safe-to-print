@@ -60,7 +60,7 @@ export function cleanTrace(headline, sources, out) {
   list(out?.parts, 5).forEach((p, i) => {
     const quote = str(p.quote, 240); if (!holds(headline, quote)) { dropped++; return; }
     let number = num(p.number); if (number !== null && !states(quote, number)) number = null;
-    index.set(i, parts.length); parts.push({ quote, number, how: ['about', 'min', 'max', 'over', 'under'].includes(p.how) ? p.how : 'exact' });
+    index.set(i, parts.length); parts.push({ quote, number, type: ['event', 'fact'].includes(p.type) && !/%|per ?cent/i.test(quote) ? p.type : 'measure', how: ['about', 'min', 'max', 'over', 'under'].includes(p.how) ? p.how : 'exact' });
   });
   if (!parts.length) parts.push({ quote: headline, number: null, how: 'exact' });
   // A figure in the headline that the AI passed over is shown as unchecked.
@@ -71,7 +71,7 @@ export function cleanTrace(headline, sources, out) {
     let kind = ['original', 'check'].includes(a.kind) ? a.kind : 'story', link = null, old = null;
     if (b) {
       const to = ids.has(b.id) && b.id !== s.id ? b.id : str(b.name, 70), quote = str(b.quote);
-      if (to && quote && holds(s.text, quote)) link = { to, quote }; else if (to) dropped++;
+      if (to && quote && holds(s.text, quote)) link = { to, quote, ...(b.knows === true && !ids.has(to) && { knows: true }) }; else if (to) dropped++;
     }
     // Something that got its number from elsewhere is not the original, whatever the AI calls it.
     if (kind === 'original' && link && (ids.has(link.to) || !norm(s.name).includes(norm(link.to)))) kind = 'story';
@@ -116,26 +116,50 @@ export function origins(file) {
       end = { id: `x:${key(name)}`, name, given: false, via: key(name) === key(at.link.to) ? null : at.link.to };
     } else end = { id: at.id, name: at.name, given: at.kind === 'original', silent: at.kind !== 'original' };
     const r = roots.get(end.id) || roots.set(end.id, { ...end, from: [] }).get(end.id);
-    r.via ||= end.via; r.from.push(s.id); route[s.id] = end.id;
+    r.via ||= end.via; if (s.link?.knows) r.knows = true; r.from.push(s.id); route[s.id] = end.id;
   }
   return { roots: [...roots.values()], route };
 }
 
+// ---------- facts that many people could know ----------
+// A figure needs the original behind it. A death, a result or a capital city does
+// not: it is settled by people in a position to know, and by reference works.
+const REFERENCE = /(^|\.)(gov|int|mil)$|\.(gov|gob|gouv|go)\.[a-z]{2}$|(^|\.)(wikipedia\.org|britannica\.com|nhs\.uk|europa\.eu|un\.org)$/;
+const site = s => { try { return new URL(s.url).hostname.replace(/^(www|m|amp|en)\./, ''); } catch { return ''; } };
+export const isReference = s => REFERENCE.test(site(s));
+// Sites count once each, and pasted text never counts here. A strong one quotes
+// someone who would know, is a reference work, or looked into the claim.
+function crowd(list, by) {
+  const ok = list.map(e => by.get(e.s)).filter(s => s.from !== 'paste' && site(s)), sites = l => new Set(l.map(site)).size;
+  return { any: list.length, sites: sites(ok), strong: sites(ok.filter(s => s.link?.knows || s.kind !== 'story' || isReference(s))) };
+}
+function unseen(part, proof, by) {
+  const yes = crowd(proof.filter(e => e.stance === 'supports'), by), no = crowd(proof.filter(e => e.stance === 'contradicts'), by);
+  if (no.any && ((!yes.any && (no.strong || no.sites > 1)) || (no.strong > 1 && !yes.strong))) return 'denied';
+  const settled = ['event', 'fact'].includes(part.type) && ((yes.sites >= 3 && yes.strong) || (yes.sites >= 2 && yes.strong > 1));
+  if (settled && !no.strong && no.any <= 1) return 'confirmed';
+  if (no.any) return 'doubt';
+  if (proof.some(e => e.stance === 'narrower')) return 'narrow';
+  if (!yes.any) return 'none';
+  return !['event', 'fact'].includes(part.type) && yes.sites > 1 && proof.some(e => e.stance === 'supports' && by.get(e.s).link?.knows) ? 'credited' : 'repeated';
+}
+
 // ---------- the verdict ----------
 // From worst to best. The whole claim gets the worst verdict of its parts.
-export const ORDER = ['against', 'split', 'narrow', 'doubt', 'repeated', 'none', 'backed'];
+export const ORDER = ['against', 'denied', 'split', 'narrow', 'doubt', 'none', 'repeated', 'credited', 'confirmed', 'backed'];
 export function judge(file) {
   const by = new Map(file.sources.map(s => [s.id, s])), o = origins(file);
   const parts = file.parts.map((part, i) => {
     const proof = file.evidence.filter(e => e.p === i && !by.get(e.s).old), first = proof.filter(e => by.get(e.s).kind === 'original'), has = (l, k) => l.some(e => e.stance === k);
     const verdict = has(first, 'contradicts') ? (has(first, 'supports') ? 'split' : 'against') : has(first, 'narrower') ? 'narrow' : has(first, 'supports') ? 'backed'
-      : has(proof, 'contradicts') ? 'doubt' : has(proof, 'narrower') ? 'narrow' : has(proof, 'supports') ? 'repeated' : 'none';
-    const want = { against: 'contradicts', narrow: 'narrower', backed: 'supports', doubt: 'contradicts', repeated: 'supports' }[verdict], rank = e => (by.get(e.s).kind === 'original' ? 0 : 2) + (e.stance === want ? 0 : 1);
+      : unseen(part, proof, by);
+    const want = { against: 'contradicts', narrow: 'narrower', backed: 'supports', doubt: 'contradicts', denied: 'contradicts', repeated: 'supports', credited: 'supports', confirmed: 'supports' }[verdict], rank = e => (by.get(e.s).kind === 'original' ? 0 : 4) + (e.stance === want ? 0 : 2) + (by.get(e.s).link?.knows || isReference(by.get(e.s)) ? 0 : 1);
     const sorted = [...proof].sort((a, b) => rank(a) - rank(b)), rests = (first.length ? first : proof).filter(e => !want || e.stance === want);
     return { ...part, verdict, proof: sorted, firstHand: first.length > 0, pasted: rests.length > 0 && rests.every(e => by.get(e.s).from === 'paste') };
   });
   const overall = ORDER.find(v => parts.some(p => p.verdict === v));
-  const missing = o.roots.filter(r => !r.given && !r.silent).map(r => ({ name: r.name, via: r.via, stories: r.from.filter(id => by.get(id).kind === 'story').length || r.from.length }));
+  // Who confirmed a settled event is shown, but nobody needs to go and find them.
+  const missing = (['confirmed', 'backed', 'denied'].includes(overall) ? [] : o.roots.filter(r => !r.given && !r.silent)).map(r => ({ name: r.name, via: r.via, knows: !!r.knows, stories: r.from.filter(id => by.get(id).kind === 'story').length || r.from.length }));
   return { overall, parts, ...o, missing, stories: file.sources.filter(s => s.kind !== 'original').length };
 }
 
@@ -154,9 +178,12 @@ export function sayInstead(file) {
   const v = judge(file), by = new Map(file.sources.map(s => [s.id, s]));
   if (file.lines?.length && v.parts.some(p => p.firstHand && ['backed', 'narrow', 'against'].includes(p.verdict))) return { text: file.lines[0], ai: true };
   for (const p of v.parts) { const e = p.proof[0]; if (e && p.firstHand) return { text: `${by.get(e.s).name}: “${e.quote}”`, ai: false }; }
+  const of = k => v.parts.find(p => p.verdict === k), said = p => { const e = p.proof[0], s = by.get(e.s); return `${s.name}${s.link?.knows ? `, crediting ${s.link.to}` : ''}: “${e.quote}”`; };
+  if (of('denied')) return { text: `This looks false. ${said(of('denied'))}`, ai: false };
+  const good = of('confirmed') || of('credited'); if (good && ['confirmed', 'credited', 'backed'].includes(v.overall)) return { text: said(good), ai: false };
   const top = [...v.missing].sort((a, b) => b.stories - a.stories)[0], against = v.parts.some(p => p.verdict === 'doubt');
   if (top) return { text: `${many(top.stories, 'story')} ${top.stories === 1 ? 'takes' : 'take'} this from ${top.via ? `${top.via}, which took it from ${top.name}` : top.name}${against ? ', and another report disputes it' : ''}. I have not seen the original.`, ai: false };
-  return { text: v.stories ? 'I have seen this reported, but nobody shows where it came from.' : 'I cannot find where this came from, so I am not passing it on.', ai: false };
+  return { text: v.stories ? 'I have seen this reported, but I could not find who first confirmed it.' : 'I cannot find where this came from, so I am not passing it on.', ai: false };
 }
 
 // The reader knows better? They can say which source is the original. The result

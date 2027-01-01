@@ -15,10 +15,11 @@ export async function readHard(url) { const d = await crawl('scrape', { url, for
 
 const STOP = new Set('the a an of to in is are was were and or for on at by with from that this it as has have had be been will your you our we they their than now not says said new after into over can could just about more most'.split(' '));
 export const searchWords = claim => (claim.match(/[\p{L}\d][\p{L}\d.%'-]*/gu) || []).filter(w => !STOP.has(w.toLowerCase()) && w.length > 2 && !/^\d/.test(w)).slice(0, 6);
+// exact: a pointed question that only a full web search can answer.
 // Returns pages with text where the search gives it, and only links where it does not.
 export async function find(claim, n, exact = false) {
   if (canSearchWeb()) {
-    const d = await crawl('search', { query: exact ? claim.slice(0, 350) : `${claim.slice(0, 300)} original source study report`, limit: n, sources: [{ type: 'web' }], excludeDomains: ['youtube.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'pinterest.com'], scrapeOptions: { formats: [{ type: 'markdown' }], onlyMainContent: true }, timeout: 20000 }, 23000);
+    const d = await crawl('search', { query: claim.slice(0, 350), limit: n, sources: [{ type: 'web' }], excludeDomains: ['youtube.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'pinterest.com'], scrapeOptions: { formats: [{ type: 'markdown' }], onlyMainContent: true }, timeout: 20000 }, 23000);
     return (d?.web || []).slice(0, n).map(x => ({ url: x.url, title: String(x.title || '').slice(0, 300), site: '', text: plain(x.markdown).slice(0, 6e4) }));
   }
   if (exact) return []; // the free news index has no official pages
