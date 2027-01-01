@@ -1,6 +1,7 @@
 import { CASES } from './core/cases.js';
 import * as E from './core/engine.js';
 import { readHeadline, readStories } from './core/reader.js';
+import { answer, cleanAsk, onDesk, ruleAsk } from './core/desk.js';
 import { PROMPTS } from './core/prompts.js';
 import { cleanReading, cleanStories, frame, keepSafe } from './core/guard.js';
 
@@ -66,7 +67,7 @@ async function read(text, { quick = false, pressed = true } = {}) {
 // ---------- drawing ----------
 function draw() {
   const now = E.check(c, step, reading);
-  drawSteps(); drawVerdict(now); drawBest(); drawCharts(); drawTable(now); drawRecords(now); drawShortcuts(now);
+  drawSteps(); drawVerdict(now); drawBest(); drawCharts(); drawTable(now); drawRecords(now); drawShortcuts(now); drawAnswer();
 }
 
 function drawSteps() {
@@ -243,18 +244,43 @@ function drawShortcuts(now) {
     <div class="card ours"><h3>Safe to Print</h3>${stamp(now.verdict)}<p>Checks the exact question against the newest original records.</p></div>`;
 }
 
+// ---------- the question bar ----------
+// The plan stays when the clock moves, so the answer changes with the records.
+let asked = null, asking = 0;
+async function question(q) {
+  q = q.trim(); if (!q) return;
+  const mine = ++asking, at = step, k = c; $('q').value = q; asked = { q, waiting: true }; $('q-go').disabled = true; drawAnswer();
+  const r = await ai('ask', { frame: frame(k), docs: onDesk(k, at).map(({ id, kind, name, text }) => ({ id, kind, name, text })), question: q }, { pressed: true });
+  if (mine !== asking || k !== c) return;
+  const plan = r.out && cleanAsk(k, at, q, r.out); $('q-go').disabled = false;
+  asked = { q, plan: plan || ruleAsk(k, q), live: !!plan, why: r.error }; drawAnswer(); health();
+}
+const marked = l => { let t = l.text; const spots = l.marks.map(m => [t.indexOf(m), m.length]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0]); let out = '', end = 0; for (const [i, n] of spots) { if (i < end) continue; out += `${esc(t.slice(end, i))}<mark>${esc(t.slice(i, i + n))}</mark>`; end = i + n; } return out + esc(t.slice(end)); };
+function drawAnswer() {
+  const box = $('q-out'); if (!asked) { box.innerHTML = ''; box.dataset.was = ''; return; }
+  if (asked.waiting) { box.dataset.was = ''; box.innerHTML = '<p class="waiting">Reading the reports…</p>'; return; }
+  const a = answer(c, step, asked.plan, (trace || readStories(c)).links), clock = c.steps[step].name, by = a.by === 'code' ? `${asked.live ? 'AI read your question. ' : 'Live AI did not answer, so simple word rules read your question. '}Code found the answer in the reports.` : asked.plan?.kind === 'none' ? 'AI read every report on the desk and found nothing that answers this.' : a.by === 'ai' ? 'AI wrote this answer. Code checked that the marked lines are really there.' : asked.why || 'Live AI did not give a usable answer.';
+  const html = a.stale ? `<p class="small">${esc(asked.q)}</p><p>The reports have changed since you asked this.</p><div class="row"><button type="button" id="q-again">Ask again now</button></div>`
+    : `<p class="small">${esc(asked.q)} <b>${clock === 'After' ? 'At the end' : `At ${esc(clock)}`}</b></p>${a.lead ? `<p class="lead-line">${esc(a.lead)}</p>` : ''}${a.text.map(t => `<p>${esc(t)}</p>`).join('')}${a.sums.length ? `<div class="sums">${a.sums.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : ''}${a.lines.length ? `<h3 class="quiet">Where it says so</h3><div class="lines">${a.lines.map(l => `<blockquote><b>${esc(l.name)}</b><p>${marked(l)}</p>${l.note ? `<small>${esc(l.note)}</small>` : ''}</blockquote>`).join('')}</div>` : ''}<p class="small by">${esc(by)}</p>`;
+  if (box.dataset.was === html) return; box.dataset.was = html; box.innerHTML = `<div class="card">${html}<button type="button" id="q-close" aria-label="Close this answer">×</button></div>`;
+  $('q-close').onclick = () => { asked = null; $('q').value = ''; drawAnswer(); $('q').focus(); }; if ($('q-again')) $('q-again').onclick = () => question(asked.q);
+}
+$('q-form').onsubmit = e => { e.preventDefault(); question($('q').value); };
+$('q-tries').onclick = e => { const b = e.target.closest('button'); if (b && !$('q-go').disabled) question(b.textContent); };
+
 // ---------- moving about ----------
 // One view at a time. Charts and story lines are measured, so draw them when shown.
 const panels = [...document.querySelectorAll('.panel')];
 function view(id) { for (const p of panels) p.hidden = p.id !== id; for (const b of $('views').children) b.setAttribute('aria-selected', b.dataset.id === id); if (id === 'v-charts') drawCharts(); }
 $('views').innerHTML = panels.map(p => `<button type="button" role="tab" data-id="${p.id}">${p.dataset.name}</button>`).join(''); $('views').onclick = e => { const b = e.target.closest('button'); if (b) view(b.dataset.id); }; view('v-desk');
 function open(next) {
-  c = next; step = 0; trace = null; stop(); drawTries(); draw(); drawStories(); read(c.headline, { pressed: false }); seen = false; watch();
+  c = next; step = 0; trace = null; asked = null; asking++; $('q').value = ''; $('q-go').disabled = false; stop(); drawTries(); draw(); drawStories(); read(c.headline, { pressed: false }); seen = false; watch();
   $('room').scrollIntoView();
 }
 function drawTries() {
   $('tries').innerHTML = c.tries.map(t => `<button type="button">${esc(t)}</button>`).join('');
   $('tries').querySelectorAll('button').forEach(b => b.onclick = () => { read(b.textContent); document.querySelector('.paper').scrollIntoView({ block: 'center' }); });
+  $('q-tries').innerHTML = (c.asks || []).map(t => `<button type="button">${esc(t)}</button>`).join('');
   $('tries-box').hidden = c.tries.length < 2; frontPage();
   $('play').hidden = c.steps.length < 2;
   document.querySelector('header h1').innerHTML = `${c.id === 'riverloom' ? 'Five stories say 40%.' : 'Three stories say 25%.'}<br><em>Can you print it?</em>`;

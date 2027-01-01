@@ -37,6 +37,7 @@ export const riverloom = {
     { id: 'uni', kind: 'check', name: 'University team', at: 3, text: 'We have verified the number of metres of cloth the East mill produced in both periods.', confirms: { place: 'east', what: 'output' } },
   ],
   origins: [{ id: 'pilot', name: 'East mill pilot', words: 'pilot' }],
+  asks: ['Did total water go down?', 'Who started the 40% claim?', 'Which mill used more water?', 'Did the university check the water?', 'What are we still missing?'],
   tries: ['Riverloom cut water use by 40% across its factories.', 'East mill used 40% less water.', 'East mill used 40% less water per metre of cloth.', 'Riverloom used 20% less water.', 'Riverloom used 5% less water in total.', 'Each Riverloom mill used less water.', 'Riverloom used less water per metre of cloth.'],
 };
 
@@ -66,6 +67,7 @@ export const swiftlane = {
     { id: 'slog', kind: 'record', name: 'South route log', at: 1, text: 'Emissions: 600 kg, then 750 kg. Parcels: 200, then 300.' },
   ],
   origins: [{ id: 'trial', name: 'North route trial', words: 'trial' }],
+  asks: ['Did total emissions go down?', 'Who started the 25% claim?', 'Which route delivered more parcels?', 'What can we safely print?'],
   tries: ['Swiftlane cut delivery emissions by 25%.', 'North route emissions fell 25%.', 'North route emissions per parcel fell 25%.', 'Swiftlane emissions rose by 10%.', 'Swiftlane emissions per parcel fell 21%.'],
 };
 export const CASES = { riverloom, swiftlane };

@@ -23,6 +23,11 @@
 <aside><h2 class="small">The clock</h2><ol id="steps" aria-label="The deadline"></ol></aside>
 <div id="work">
 <p id="news" aria-live="polite"></p>
+<section id="query" aria-label="Ask about the reports">
+  <form id="q-form"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><input id="q" maxlength="240" autocomplete="off" enterkeyhint="send" placeholder="Ask anything about these reports" aria-label="Your question about these reports"><button class="main" id="q-go" type="submit">Ask</button></form>
+  <div id="q-tries" class="chips"></div>
+  <div id="q-out" aria-live="polite"></div>
+</section>
 <div id="views" role="tablist" aria-label="Ways to look at it"></div>
 
 <div class="panel" id="v-desk" data-name="Can I print it?" role="tabpanel">

@@ -41,6 +41,7 @@ The five stories trace back to one pilot at the East mill. They add no measureme
 1. **AI reads language.** It turns a headline into a question (what, where, which way, how much), finds where each story got its number, and suggests wordings.
 2. **Code does the sums and gives every verdict** (`public/core/engine.js`). The AI is never asked whether a headline is true.
 3. **Code checks the AI** (`public/core/guard.js`). A number that is not in the headline, a quote that is not in the source, or a place that does not exist is refused. Headlines the AI writes are read again by separate word rules and shown only if the records back them.
+4. **The question bar** (`public/core/desk.js`) takes any question about the reports. AI only works out what is being asked, or points at exact lines. Code works out amounts and sources from the records, so the answer changes as the clock moves, and it says so when the reports do not answer.
 
 The idea underneath: a percentage is an answer, and it is worthless without its question. Water per metre, total water at one mill and total water at both mills are three questions.
 

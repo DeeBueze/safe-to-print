@@ -27,6 +27,24 @@ Reply with JSON: {"stories": [{"id": string, "based_on": string|null, "quote": s
 - fine_print: only if the story itself explains what was measured and where. Otherwise null.
 ${DATA}`, user: `Case: ${JSON.stringify(frame)}\nOrigins: ${JSON.stringify(origins)}\nStories: ${JSON.stringify(stories)}`, temperature: 0 }),
 
+  // The question bar. The AI only says what is being asked and where to look.
+  ask: ({ frame, docs, question }) => ({ system: `You sort questions for a news desk. You get the reports on the desk and one question. Say what the question is asking for. Another program works out the answer, so never calculate and never judge whether a story is right.
+${QUESTIONS}
+Reply with JSON: {"kind": "figures"|"sources"|"safest"|"missing"|"words"|"none", "figures": [{"measure": "use"|"output"|"rate", "place": place id or "all" or "each", "want": "change"|"amount", "period": 1|2|null, "way": "down"|"up"|"same"|null, "percent": number|null, "says": number|null}], "rank": "highest"|"lowest"|null, "story": story id|null, "answer": string|null, "quotes": [{"doc": string, "quote": string}]}
+- figures: it asks about an amount, a change, or whether a number is right. Use this whenever the amounts can answer it, even if they are not on the desk yet.
+  - want "change" compares period 1 with period 2. want "amount" is how much in one period. period null means both periods.
+  - way: the direction the question asks about ("did it go down?" is down). null if it asks openly ("how did it change?"). percent: only a percentage written in the question. says: only an amount written in the question.
+  - place "all" is the company total. "each" is every place separately.
+  - "Is the 40% true?" asks whether the company total fell by 40%.
+  - Comparing places ("which one used more?") is place "each" with rank. "More" and "most" are want "amount" and rank "highest". For the biggest cut, want is "change" and rank "lowest", because a fall is below zero.
+  - "Why did the total rise if they became more efficient?" is three figures for that place: use, output and rate.
+- sources: it asks who started the number, who copied whom, or how many real sources there are. story: the one story it asks about, or null for all.
+- safest: it asks what can be printed or what the best headline is. missing: it asks what records are still needed.
+- words: it asks about something else that a report says in words, such as who checked what, or what a file says about itself. answer: one plain sentence of at most 30 words that says only what the quotes say. Name who says it. quotes: 1 to 4 lines that back it, copied letter for letter. A company's claim is not a fact: write "the press release says".
+- none: the reports do not say. Use it for causes, people, money, plans, other companies, opinions and general knowledge. Never guess.
+- Leave every field the kind does not need as null or [].
+${DATA}`, user: `Case: ${JSON.stringify(frame)}\nReports: ${JSON.stringify(docs)}\nQuestion: """${question}"""`, temperature: 0 }),
+
   write: ({ frame, facts, safest }) => ({ system: `You write headlines for a careful newspaper. Write three different headlines from the facts given.
 - Use only these facts and these numbers. Do not calculate new ones.
 - Keep each number with its question: say "per ..." for a rate, and "in total" for a total. Name the place, or say both or all.

@@ -28,6 +28,7 @@ const frameOf = f => ({ company: str(f?.company, 60), place_word: str(f.place_wo
 const INPUT = {
   headline: b => ({ frame: frameOf(b.frame), headline: str(b.headline, 240) }),
   stories: b => ({ frame: frameOf(b.frame), origins: list(b.origins, 6, o => ({ id: str(o.id, 30), name: str(o.name, 60) })), stories: list(b.stories, 8, s => ({ id: str(s.id, 30), name: str(s.name, 60), text: str(s.text, 3000) })) }),
+  ask: b => ({ frame: frameOf(b.frame), docs: list(b.docs, 16, d => ({ id: str(d.id, 30), kind: str(d.kind, 20), name: str(d.name, 60), text: str(d.text, 3000) })), question: str(b.question, 240) }),
   write: b => ({ frame: frameOf(b.frame), facts: list(b.facts, 8, f => str(f, 300)), safest: str(b.safest, 300) }),
 };
 

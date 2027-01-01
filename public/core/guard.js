@@ -6,7 +6,7 @@ const text = (v, n = 200) => typeof v === 'string' ? v.trim().slice(0, n) : '';
 const n = v => v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
 const plain = s => String(s).replaceAll(',', '').toLowerCase();
 const WORDS = { 5: /\btwentieth|\bfive\b/, 10: /\btenth\b|\bten\b/, 20: /\bfifth\b|\btwenty\b/, 40: /\btwo[- ]fifths\b|\bforty\b/, 67: /\btwo[- ]thirds\b/, 50: /\bhal(f|v)/, 100: /\bdoubl/, 25: /\bquarter\b/, 33: /\bthird\b/, 75: /\bthree[- ]quarters\b/, 200: /\btripl/ };
-const hasNumber = (t, v) => new RegExp(`(^|[^\\d.])${String(v).replace('.', '\\.')}(?![\\d]|\\.\\d)`).test(plain(t)) || !!WORDS[Math.round(v)]?.test(plain(t));
+export const hasNumber = (t, v) => new RegExp(`(^|[^\\d.])${String(v).replace('.', '\\.')}(?![\\d]|\\.\\d)`).test(plain(t)) || !!WORDS[Math.round(v)]?.test(plain(t));
 
 // A headline the AI turned into claims. A number that is not in the headline, or a
 // place that does not exist, means the AI misread it, and the word rules take over.
