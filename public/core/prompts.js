@@ -38,16 +38,11 @@ Reply with JSON: {"headlines": string[]}`, user: `Case: ${JSON.stringify(frame)}
 
   // Real claims take three short jobs. Two readers work at the same time, and a third
   // looks at the chosen quotes again without knowing what the first one made of them.
-  trace: ({ headline, sources }) => ({ system: `You find evidence. You get a claim and some pages, and you point at exact words in the pages. You do not decide whether the claim is true, and you use nothing you know from elsewhere.
-Reply with JSON: {"parts": [{"quote": string, "type": "measure"|"event"|"fact", "number": number|null, "how": "exact"|"about"|"min"|"max"|"over"|"under"}], "evidence": [{"part": number, "source": string, "stance": "supports"|"contradicts"|"narrower", "quote": string, "number": number|null, "before": number|null, "after": number|null, "missing": string|null}], "lines": [string]}
-- Every quote is copied letter for letter from one place in that source, 5 to 40 words, with nothing left out. The quote of a part is copied from the claim. Quotes that do not match are thrown away.
-- parts: the separate statements in the claim, in order. Each part must be able to be right or wrong by itself, so it needs its subject and what is said about it. A topic, a place or a date alone is never a part. Most claims have 1 part, some have 2, few have 3. A comparison or a cause joined to another statement is a part of its own.
-  - "Prices in Ruritania rose to 9% in May" is 1 part, number 9.
-  - "Tea cuts stress by 20%, better than yoga" is 2 parts: "Tea cuts stress by 20%" with number 20, and "better than yoga" with null.
-  - type: "event" if it says that something happened or that someone did, said, won or is something (a death, an arrest, an election, a launch). "fact" if it is settled general knowledge (a capital city, what a planet is). "measure" if it is a statistic, a survey, a study, a health effect, a trend, or any cause and effect.
-  - number: the one figure the part is about. Never a year or a date.
-  - how: "about" only for words like nearly, about or around. "min" for at least, "over" for more than, "max" for up to, "under" for less than.
-- evidence: go through the sources one by one, and for each source go through the parts. Give the one sentence that says most about that part. Leave out a source only if it says nothing about it. part counts from 0.
+  trace: ({ headline, parts, sources }) => ({ system: `You find evidence. You get a claim and some pages, and you point at exact words in the pages. You do not decide whether the claim is true, and you use nothing you know from elsewhere.
+Reply with JSON: {"evidence": [{"part": number, "source": string, "stance": "supports"|"contradicts"|"narrower", "quote": string, "number": number|null, "before": number|null, "after": number|null, "missing": string|null}], "lines": [string]}
+- Every quote is copied letter for letter from one place in that source, 5 to 40 words, with nothing left out. Quotes that do not match are thrown away.
+- evidence: the claim has been split into numbered parts. Take every source in turn, and for every part give the one sentence in that source that says most about it. So 4 sources and 2 parts give up to 8 entries. Leave one out only if that source says nothing about that part. part is its number.
+  - Judge only what this page says. If it reports the claim as news, that supports it, even if you doubt it.
   - supports: the quote says the same thing with the same meaning, size, place, time and group.
   - narrower: the quote backs it only for a certain group, amount, place, time or sense, or only as a link and not a cause, and the claim leaves that out. Ordinary rounding is not a limit: 15.15% supports 15%. missing: what is left out, as one plain sentence of at most 20 words.
   - contradicts: the quote by itself says the part is wrong, a myth, unproven by anyone, or gives a different answer. A quote that only talks about a related thing does not contradict.
@@ -55,10 +50,17 @@ Reply with JSON: {"parts": [{"quote": string, "type": "measure"|"event"|"fact", 
   - A page that investigates a claim often repeats it, in quote marks or as a question, before saying it is wrong. That is not support. Use the words where the page gives its own answer.
   - number: the figure in the quote that measures the same thing as the part. If the quote gives an earlier and a later amount instead, fill before and after. Never calculate.
 - lines: 2 short sentences a careful person could say instead, only if the body that did the study, measured it or decided it speaks for itself in one of the sources. Use its own words and figures, say who found it, and keep every limit. Otherwise [].
-${DATA}`, user: `Claim: """${headline}"""\nSources: ${JSON.stringify(sources)}`, temperature: 0, patience: 45000, longest: 20000 }),
+${DATA}`, user: `Claim: """${headline}"""\nParts: ${JSON.stringify(parts)}\nSources: ${JSON.stringify(sources)}`, temperature: 0, patience: 45000, longest: 20000 }),
 
   origin: ({ headline, sources }) => ({ system: `You find out where news came from. For each page, say who published it and who it says the claim came from. Do not judge whether the claim is true, and use nothing you know from elsewhere.
-Reply with JSON: {"claim_type": "measure"|"event"|"fact", "sources": [{"id": string, "publisher": string, "kind": "original"|"story"|"check", "based_on": {"id": string|null, "name": string|null, "knows": boolean, "quote": string} | null, "replaced_by": {"id": string, "quote": string} | null}], "trail": [{"from": string, "to": string, "source": string, "quote": string}]}
+Reply with JSON: {"parts": [{"quote": string, "type": "measure"|"event"|"fact", "number": number|null, "how": "exact"|"about"|"min"|"max"|"over"|"under"}], "claim_type": "measure"|"event"|"fact", "sources": [{"id": string, "publisher": string, "kind": "original"|"story"|"check", "based_on": {"id": string|null, "name": string|null, "knows": boolean, "quote": string} | null, "replaced_by": {"id": string, "quote": string} | null}], "trail": [{"from": string, "to": string, "source": string, "quote": string}]}
+- The quote of a part is copied letter for letter from the claim.
+- parts: the separate statements in the claim, in order. Each part must be able to be right or wrong by itself, so it needs its subject and what is said about it. A topic, a place or a date alone is never a part. Most claims have 1 part, some have 2, few have 3. A comparison or a cause joined to another statement is a part of its own.
+  - "Prices in Ruritania rose to 9% in May" is 1 part, number 9.
+  - "Tea cuts stress by 20%, better than yoga" is 2 parts: "Tea cuts stress by 20%" with number 20, and "better than yoga" with null.
+  - type: "event" if it says that something happened or that someone did, said, won or is something (a death, an arrest, an election, a launch). "fact" if it is settled general knowledge (a capital city, what a planet is). "measure" if it is a statistic, a survey, a study, a health effect, a trend, or any cause and effect.
+  - number: the one figure the part is about. Never a year or a date.
+  - how: "about" only for words like nearly, about or around. "min" for at least, "over" for more than, "max" for up to, "under" for less than.
 - claim_type: event if something happened or someone did, won or is something. fact if it is settled general knowledge. measure if it is a statistic, a study, a health effect or a trend.
 - One entry for every source, in order.
 - publisher: the usual short name of the site or body, such as "BBC" or "World Bank".

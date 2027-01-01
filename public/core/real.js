@@ -42,7 +42,7 @@ function called(s, name) {
   return host.includes(flat) || holds(s.text, name) ? name : str(s.name, 70);
 }
 // The quotes worth a second look: those that are really in their source.
-export const toRead = (sources, out) => list(out?.evidence, 40).map((e, n) => ({ e, n })).filter(({ e }) => holds(sources.find(s => s.id === e.source)?.text, str(e.quote, 400)) && out.parts?.[e.part]?.quote).map(({ e, n }) => ({ n, part: str(out.parts[e.part].quote, 240), quote: str(e.quote, 400), around: around(sources.find(s => s.id === e.source).text, str(e.quote, 400)) }));
+export const toRead = (sources, out) => list(out?.evidence, 60).map((e, n) => ({ e, n })).filter(({ e }) => holds(sources.find(s => s.id === e.source)?.text, str(e.quote, 400)) && out.parts?.[e.part]?.quote).map(({ e, n }) => ({ n, part: str(out.parts[e.part].quote, 240), quote: str(e.quote, 400), around: around(sources.find(s => s.id === e.source).text, str(e.quote, 400)) }));
 function around(text, quote) { const t = norm(text), q = norm(quote), i = t.indexOf(q); return `${t.slice(Math.max(0, i - 220), i)} [QUOTE] ${t.slice(i + q.length, i + q.length + 220)}`.trim(); }
 // The second reader did not see the first one's answer. Where they differ, the more
 // careful answer wins, and a contradiction needs both of them.
@@ -81,11 +81,14 @@ export function cleanTrace(headline, sources, out) {
     return { id: s.id, name: s.name, url: s.url || null, from: s.from || (s.url ? 'link' : 'paste'), kind, link, old };
   });
 
-  const evidence = [], seen = new Map(list(out?.answers, 40).map(a => [num(a.n), str(a.relation, 20)])); let unsure = 0;
-  for (const e of list(out?.evidence, 40)) {
+  const evidence = [], seen = new Map(list(out?.answers, 60).map(a => [num(a.n), str(a.relation, 20)])); let unsure = 0;
+  for (const e of list(out?.evidence, 60)) {
     const p = index.get(num(e.part)), s = ids.get(e.source), quote = str(e.quote, 400);
     if (p === undefined || !s || !['supports', 'contradicts', 'narrower'].includes(e.stance) || norm(quote).length < 8 || !holds(s.text, quote)) { dropped++; continue; }
-    const part = parts[p], before = num(e.before), after = num(e.after); let number = num(e.number), stance = settle(e.stance, seen.get(list(out.evidence, 40).indexOf(e))), note = '', sum = null;
+    const part = parts[p], before = num(e.before), after = num(e.after); const again = seen.get(list(out.evidence, 60).indexOf(e));
+    // Rounding is not a missing limit, and code can see that for itself.
+    const rounded = e.stance === 'narrower' && /round|decimal|exact(ly)? /i.test(str(e.missing)) && part.number !== null && num(e.number) !== null && matches(part.number, part.how, num(e.number)) && !['other', 'opposite'].includes(again);
+    let number = num(e.number), stance = rounded ? 'supports' : settle(e.stance, again), note = '', sum = null;
     if (!stance) { unsure++; continue; }
     if (before > 0 && after !== null && states(quote, before) && states(quote, after)) { number = Math.abs((after - before) / before * 100); sum = [before, after]; }
     else if (number !== null && !states(quote, number)) number = null;
@@ -150,10 +153,10 @@ export const ORDER = ['against', 'denied', 'split', 'narrow', 'doubt', 'none', '
 export function judge(file) {
   const by = new Map(file.sources.map(s => [s.id, s])), o = origins(file);
   const parts = file.parts.map((part, i) => {
-    const proof = file.evidence.filter(e => e.p === i && !by.get(e.s).old), first = proof.filter(e => by.get(e.s).kind === 'original'), has = (l, k) => l.some(e => e.stance === k);
+    const proof = file.evidence.filter(e => e.p === i && !by.get(e.s).old), first = part.type === 'fact' ? [] : proof.filter(e => by.get(e.s).kind === 'original'), has = (l, k) => l.some(e => e.stance === k);
     const verdict = has(first, 'contradicts') ? (has(first, 'supports') ? 'split' : 'against') : has(first, 'narrower') ? 'narrow' : has(first, 'supports') ? 'backed'
       : unseen(part, proof, by);
-    const want = { against: 'contradicts', narrow: 'narrower', backed: 'supports', doubt: 'contradicts', denied: 'contradicts', repeated: 'supports', credited: 'supports', confirmed: 'supports' }[verdict], rank = e => (by.get(e.s).kind === 'original' ? 0 : 4) + (e.stance === want ? 0 : 2) + (by.get(e.s).link?.knows || isReference(by.get(e.s)) ? 0 : 1);
+    const want = { against: 'contradicts', narrow: 'narrower', backed: 'supports', doubt: 'contradicts', denied: 'contradicts', repeated: 'supports', credited: 'supports', confirmed: 'supports' }[verdict], rank = e => (by.get(e.s).kind === 'original' ? 0 : 4) + (e.stance === want ? 0 : 2) + (by.get(e.s).link?.knows ? 0 : isReference(by.get(e.s)) ? 0.5 : 1);
     const sorted = [...proof].sort((a, b) => rank(a) - rank(b)), rests = (first.length ? first : proof).filter(e => !want || e.stance === want);
     return { ...part, verdict, proof: sorted, firstHand: first.length > 0, pasted: rests.length > 0 && rests.every(e => by.get(e.s).from === 'paste') };
   });
@@ -178,9 +181,10 @@ export function sayInstead(file) {
   const v = judge(file), by = new Map(file.sources.map(s => [s.id, s]));
   if (file.lines?.length && v.parts.some(p => p.firstHand && ['backed', 'narrow', 'against'].includes(p.verdict))) return { text: file.lines[0], ai: true };
   for (const p of v.parts) { const e = p.proof[0]; if (e && p.firstHand) return { text: `${by.get(e.s).name}: “${e.quote}”`, ai: false }; }
-  const of = k => v.parts.find(p => p.verdict === k), said = p => { const e = p.proof[0], s = by.get(e.s); return `${s.name}${s.link?.knows ? `, crediting ${s.link.to}` : ''}: “${e.quote}”`; };
-  if (of('denied')) return { text: `This looks false. ${said(of('denied'))}`, ai: false };
+  const of = k => v.parts.find(p => p.verdict === k), said = (p, credit = true) => { const e = p.proof[0], s = by.get(e.s); return `${s.name}${credit && s.link?.knows ? `, crediting ${s.link.to}` : ''}: “${e.quote}”`; };
+  if (of('denied')) return { text: `This looks false. ${said(of('denied'), false)}`, ai: false };
   const good = of('confirmed') || of('credited'); if (good && ['confirmed', 'credited', 'backed'].includes(v.overall)) return { text: said(good), ai: false };
+  if (v.overall === 'narrow') return { text: said(of('narrow')), ai: false };
   const loose = v.parts.find(p => p.verdict === 'repeated' && ['event', 'fact'].includes(p.type)); if (loose && v.overall === 'repeated') return { text: said(loose), ai: false };
   const top = [...v.missing].sort((a, b) => b.stories - a.stories)[0], against = v.parts.some(p => p.verdict === 'doubt');
   if (top) return { text: `${many(top.stories, 'story')} ${top.stories === 1 ? 'takes' : 'take'} this from ${top.via ? `${top.via}, which took it from ${top.name}` : top.name}${against ? ', and another report disputes it' : ''}. I have not seen the original.`, ai: false };

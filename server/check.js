@@ -5,7 +5,7 @@ import { find, canReadHard, readHard } from './find.js';
 import { goodUrl, passages, readPage } from './read.js';
 
 const MOST = 7;
-const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'Page'; } };
+const host = u => { try { const h = new URL(u).hostname.replace(/^www\./, ''); return /(^|\.)wikipedia\.org$/.test(h) ? 'Wikipedia' : h; } catch { return 'Page'; } };
 const same = u => { const x = new URL(u); const h = x.hostname.replace(/^(www|m|amp)\./, ''), path = x.pathname.replace(/(\.amp|\/amp|\/)$/, ''); return `${path.length > 12 ? h.split('.')[0] : h}${path}${x.search}`; };
 // The body most pages credit, if nobody has its own page here.
 function missingIn(headline, list, from) { const top = judge(cleanTrace(headline, list, { sources: from?.sources, trail: from?.trail })).missing.sort((a, b) => b.stories - a.stories)[0]; return top?.name; }
@@ -19,7 +19,7 @@ export async function check({ claim, sources }, tell, { ask, label, maySearch = 
   // Open what a search found, a few at once, in the order the search ranked it. Pages
   // that will not open are no loss, but two of them get a second try.
   const gather = async (list, room) => {
-    const fresh = list.filter(m => { try { goodUrl(m.url); return !seen.has(same(m.url)); } catch { return false; } }).slice(0, room + 3); let spare = 2;
+    const per = {}, fresh = list.filter(m => { try { goodUrl(m.url); if (seen.has(same(m.url))) return false; const h = host(m.url); per[h] = (per[h] || 0) + 1; return per[h] <= 2; } catch { return false; } }).slice(0, room + 3); let spare = 2;
     const pages = await Promise.all(fresh.map(async m => { try { return m.text?.length > 200 ? m : await page(m.url); } catch { if (!hard || spare-- <= 0) return null; return hard(m.url).catch(() => null); } }));
     let n = 0; for (const p of pages) if (p && n < room && add(p, 'search')) n++;
   };
@@ -51,7 +51,11 @@ export async function check({ claim, sources }, tell, { ask, label, maySearch = 
     if (got.length > before) { list = listed(); again2 = trace(list); }
   }
   tell({ doing: 'Finding the words that matter' });
-  const [found, later] = await Promise.all([ask('trace', { headline, sources: pages(list) }), again2]), pairs = toRead(list, found); from = later || from;
+  // A few pages at a time: with too many at once the AI skips some.
+  const parts = (Array.isArray(from?.parts) && from.parts.length ? from.parts : [{ quote: headline }]).slice(0, 4), groups = []; for (let i = 0; i < list.length; i += 4) groups.push(list.slice(i, i + 4));
+  const numbered = parts.map((p, part) => ({ part, text: p?.quote })), [later, ...bits] = await Promise.all([again2, ...groups.map(g => ask('trace', { headline, parts: numbered, sources: pages(g) }).catch(() => null))]);
+  if (!bits.some(Boolean)) throw Object.assign(new Error('The AI did not answer. Please try again in a minute.'), { code: 503 });
+  const all = k => bits.flatMap(b => Array.isArray(b?.[k]) ? b[k] : []), found = { parts, evidence: all('evidence'), lines: all('lines') }, pairs = toRead(list, found); from = later || from;
   if (pairs.length) tell({ doing: 'Reading every quote a second time' });
   const again = pairs.length ? await ask('second', { headline, pairs }).catch(() => null) : null;
   const file = { ...cleanTrace(headline, list, { ...found, sources: from?.sources, trail: from?.trail, answers: again?.answers }), date: new Date().toISOString().slice(0, 10), by: label() };
