@@ -199,8 +199,8 @@ async function runTrace() {
   const box = { width: stage.clientWidth, height: stage.clientHeight }, mid = k => [k.offsetLeft + k.offsetWidth / 2, k.offsetTop + k.offsetHeight / 2, k.offsetHeight / 2];
   for (const d of stories) {
     const to = cards.get(trace.links[d.id]); cards.get(d.id).classList.add('hit'); if (!to) continue;
-    const [x1, y1, h1] = mid(cards.get(d.id)), [x2, y2, h2] = mid(to), side = Math.abs(y1 - y2) < 60, p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('pathLength', 1); p.setAttribute('d', side ? `M${x1} ${y1 + h1 - 6} C${x1} ${y1 + h1 + 60} ${x2} ${y2 + h2 + 60} ${x2} ${y2 + h2 - 6}` : `M${x1} ${y1} C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`);
+    const [x1, y1, h1] = mid(cards.get(d.id)), [x2, y2, h2] = mid(to), side = Math.abs(x1 - x2) > 60, r1 = x1 + to.offsetWidth / 2 + 3, p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('pathLength', 1); p.setAttribute('d', side ? `M${x1} ${y1 + h1 - 6} C${x1} ${y1 + h1 + 60} ${x2} ${y2 + h2 + 60} ${x2} ${y2 + h2 - 6}` : `M${r1} ${y1 - 8} C${r1 + 44} ${y1 - 8} ${r1 + 44} ${y2 + 8} ${r1} ${y2 + 8}`);
     svg.append(p); void p.getBoundingClientRect(); p.classList.add('on'); await wait(420); if (!same()) return;
   }
   await wait(500); if (!same()) return;
