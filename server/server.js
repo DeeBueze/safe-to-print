@@ -12,6 +12,7 @@ import { setKind } from '../public/core/real.js';
 const root = fileURLToPath(new URL('..', import.meta.url)), pub = join(root, 'public');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
 const { JOBS, service, label, live, problems, troubles } = await import('./ai.js');
+const { searchState } = await import('./find.js');
 const { check } = await import('./check.js'), { seal, unseal } = await import('./share.js');
 
 const number = (name, usual) => Number(process.env[name]) > 0 ? Number(process.env[name]) : usual;
@@ -74,7 +75,7 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('referrer-policy', 'no-referrer');
-    if (url.pathname === '/api/health') return send(res, 200, { live: live(), label: label(), search: true, ...(troubles() ? { recent: troubles() } : live() ? {} : { reason: problems() }) });
+    if (url.pathname === '/api/health') return send(res, 200, { live: live(), label: label(), search: searchState(), ...(troubles() ? { recent: troubles() } : live() ? {} : { reason: problems() }) });
     const job = url.pathname.match(/^\/api\/(\w+)$/)?.[1];
     if (job) {
       if (req.method === 'POST' && job === 'check') { try { return await real(req, res); } catch (e) { if (res.headersSent) return res.end(); return send(res, Number.isInteger(e.code) ? e.code : 400, { error: e instanceof TypeError || e instanceof SyntaxError ? 'That request was not valid.' : e.message }); } }

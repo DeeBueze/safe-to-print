@@ -1,7 +1,7 @@
 // One real claim, from start to finish: read the pages, find more if few were
 // given, ask the AI once, then let public/core/real.js check its work.
 import { cleanTrace, judge, toRead } from '../public/core/real.js';
-import { find, canSearchWeb, readHard } from './find.js';
+import { find, canReadHard, readHard } from './find.js';
 import { goodUrl, passages, readPage } from './read.js';
 
 const MOST = 7;
@@ -12,10 +12,17 @@ function missingIn(headline, list, from) { const top = judge(cleanTrace(headline
 const isLink = s => /^https?:\/\/\S+$/i.test(s);
 
 // deps lets the tests stand in for the web and the AI.
-export async function check({ claim, sources }, tell, { ask, label, maySearch = () => true, page = readPage, search = find, hard = canSearchWeb() ? readHard : null }) {
+export async function check({ claim, sources }, tell, { ask, label, maySearch = () => true, page = readPage, search = find, hard = canReadHard() ? readHard : null }) {
   const read = async url => { try { return await page(url); } catch (e) { if (!hard) throw e; goodUrl(url); try { return await hard(url); } catch { throw e; } } };
   const got = [], skipped = [], seen = new Set(), why = e => e.plain ? e.message : 'the page could not be read';
   const add = (p, from) => { const k = p.url && same(p.url); if (k && seen.has(k)) return false; if (k) seen.add(k); got.push({ ...p, from, name: p.name || p.site || host(p.url) }); tell({ name: got.at(-1).name }); return true; };
+  // Open what a search found, a few at once, in the order the search ranked it. Pages
+  // that will not open are no loss, but two of them get a second try.
+  const gather = async (list, room) => {
+    const fresh = list.filter(m => { try { goodUrl(m.url); return !seen.has(same(m.url)); } catch { return false; } }).slice(0, room + 3); let spare = 2;
+    const pages = await Promise.all(fresh.map(async m => { try { return m.text?.length > 200 ? m : await page(m.url); } catch { if (!hard || spare-- <= 0) return null; return hard(m.url).catch(() => null); } }));
+    let n = 0; for (const p of pages) if (p && n < room && add(p, 'search')) n++;
+  };
   let headline = claim;
   if (isLink(claim)) {
     tell({ doing: 'Reading the page' });
@@ -28,9 +35,7 @@ export async function check({ claim, sources }, tell, { ask, label, maySearch = 
   for (const [i, s] of sources.filter(s => s.text).entries()) add({ name: s.name || `Pasted text ${i + 1}`, text: s.text, url: null }, 'paste');
   if (got.length < 4 && maySearch()) {
     tell({ doing: 'Looking for more reports, and the original' });
-    // One search for reports, and one for anyone who checked it, so rumours meet their denials.
-    const room = MOST - got.length, [plain, checked] = await Promise.all([search(headline, room).catch(() => []), search(`${headline} true or false fact check`, 3, true).catch(() => [])]), more = [...plain.slice(0, Math.max(2, room - 2)), ...checked, ...plain.slice(Math.max(2, room - 2))];
-    await Promise.all(more.slice(0, room).map(async m => { try { goodUrl(m.url); if (seen.has(same(m.url))) return; add(m.text?.length > 200 ? m : await read(m.url), 'search'); } catch { /* a page we found ourselves and cannot open is no loss */ } }));
+    await gather(await search(headline, 10).catch(() => []), MOST - got.length);
   }
   if (!got.length) throw Object.assign(new Error(skipped.length ? `I could not read any page. ${skipped.join('. ')}. Try pasting the text.` : 'I found no pages about this. Add a link or paste some text.'), { code: 422 });
   const listed = () => got.slice(0, MOST + 2).map((g, i) => ({ id: `s${i + 1}`, name: g.name.slice(0, 70), url: g.url || null, from: g.from, ...(g.asked && { asked: true }), ...(g.when && { date: g.when }), text: passages(g.text, headline) }));
@@ -42,7 +47,7 @@ export async function check({ claim, sources }, tell, { ask, label, maySearch = 
   if (gone && maySearch()) {
     tell({ doing: `They credit ${gone}. Looking for its own page` }); const before = got.length;
     const more = await search(`${gone} ${headline}`, 4, true).catch(() => []);
-    for (const m of more) { if (got.length >= before + 2) break; try { goodUrl(m.url); if (!seen.has(same(m.url))) add(m.text?.length > 200 ? m : await read(m.url), 'search'); } catch { /* not readable, so not used */ } }
+    await gather(more, 2);
     if (got.length > before) { list = listed(); again2 = trace(list); }
   }
   tell({ doing: 'Finding the words that matter' });

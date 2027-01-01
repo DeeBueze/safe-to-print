@@ -131,12 +131,12 @@ export const isReference = s => REFERENCE.test(site(s));
 // someone who would know, is a reference work, or looked into the claim.
 function crowd(list, by) {
   const ok = list.map(e => by.get(e.s)).filter(s => s.from !== 'paste' && site(s)), sites = l => new Set(l.map(site)).size;
-  return { any: list.length, sites: sites(ok), strong: sites(ok.filter(s => s.link?.knows || s.kind !== 'story' || isReference(s))) };
+  return { any: list.length, sites: sites(ok), books: ok.some(isReference), strong: sites(ok.filter(s => s.link?.knows || s.kind !== 'story' || isReference(s))) };
 }
 function unseen(part, proof, by) {
   const yes = crowd(proof.filter(e => e.stance === 'supports'), by), no = crowd(proof.filter(e => e.stance === 'contradicts'), by);
   if (no.any && ((!yes.any && (no.strong || no.sites > 1)) || (no.strong > 1 && !yes.strong))) return 'denied';
-  const settled = ['event', 'fact'].includes(part.type) && ((yes.sites >= 3 && yes.strong) || (yes.sites >= 2 && yes.strong > 1));
+  const settled = ['event', 'fact'].includes(part.type) && ((yes.sites >= 3 && yes.strong) || (yes.sites >= 2 && (yes.strong > 1 || yes.books)));
   if (settled && !no.strong && no.any <= 1) return 'confirmed';
   if (no.any) return 'doubt';
   if (proof.some(e => e.stance === 'narrower')) return 'narrow';
@@ -181,6 +181,7 @@ export function sayInstead(file) {
   const of = k => v.parts.find(p => p.verdict === k), said = p => { const e = p.proof[0], s = by.get(e.s); return `${s.name}${s.link?.knows ? `, crediting ${s.link.to}` : ''}: “${e.quote}”`; };
   if (of('denied')) return { text: `This looks false. ${said(of('denied'))}`, ai: false };
   const good = of('confirmed') || of('credited'); if (good && ['confirmed', 'credited', 'backed'].includes(v.overall)) return { text: said(good), ai: false };
+  const loose = v.parts.find(p => p.verdict === 'repeated' && ['event', 'fact'].includes(p.type)); if (loose && v.overall === 'repeated') return { text: said(loose), ai: false };
   const top = [...v.missing].sort((a, b) => b.stories - a.stories)[0], against = v.parts.some(p => p.verdict === 'doubt');
   if (top) return { text: `${many(top.stories, 'story')} ${top.stories === 1 ? 'takes' : 'take'} this from ${top.via ? `${top.via}, which took it from ${top.name}` : top.name}${against ? ', and another report disputes it' : ''}. I have not seen the original.`, ai: false };
   return { text: v.stories ? 'I have seen this reported, but I could not find who first confirmed it.' : 'I cannot find where this came from, so I am not passing it on.', ai: false };

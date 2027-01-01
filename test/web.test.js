@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createServer } from 'node:http'; import { gzipSync } from 'node:zlib'; import { spawn } from 'node:child_process';
-import { judge } from '../public/core/real.js'; import { goodUrl, isPublic, pageText, passages, readPage } from '../server/read.js'; import { check } from '../server/check.js'; import { seal, unseal } from '../server/share.js'; import { searchWords } from '../server/find.js';
+import { judge } from '../public/core/real.js'; import { goodUrl, isPublic, pageText, passages, readPage } from '../server/read.js'; import { check } from '../server/check.js'; import { seal, unseal } from '../server/share.js'; import { find, pickLinks, searchWords } from '../server/find.js';
 
 const any = () => true, para = 'Coffee drinkers slept twelve per cent less, the lab said on Monday in a long report. '.repeat(6);
 test('private and odd addresses are refused', () => {
@@ -24,6 +24,12 @@ test('page text leaves out menus and scripts, and odd pages stay quick', () => {
   const t0 = Date.now(); for (const bad of ['<script'.repeat(2e5), '<'.repeat(1e6), '<!--'.repeat(3e5), '<p>'.repeat(4e5), '<a '.repeat(4e5), '"articleBody":"'.repeat(1e5)]) pageText(bad); assert.ok(Date.now() - t0 < 4000, `${Date.now() - t0}`);
 });
 test('the AI gets the parts of a long page that matter', () => { const long = `${'Filler about gardens and trains.\n'.repeat(900)}The goldfish figure of 8 seconds came from Statistic Brain.\n${'More filler.\n'.repeat(900)}`, p = passages(long, 'Attention span is 8 seconds, less than a goldfish'); assert.ok(p.length <= 7000); assert.match(p, /Statistic Brain/); assert.deepEqual(searchWords('The bacon raises your cancer risk by 18%'), ['bacon', 'raises', 'cancer', 'risk']); });
+test('search moves on when one is out of credit, and ends at Wikipedia references', async t => {
+  const real = globalThis.fetch, seen = []; t.after(() => { globalThis.fetch = real; delete process.env.FIRECRAWL_API_KEY; delete process.env.TAVILY_API_KEY; }); const json = (d, status = 200) => new Response(JSON.stringify(d), { status }); let tavily = true;
+  globalThis.fetch = async u => { const s = String(u); seen.push(new URL(s).hostname); if (s.includes('firecrawl')) return json({}, 402); if (s.includes('tavily')) return tavily ? json({ results: [{ url: 'https://a.com/1' }] }) : json({}, 432); if (s.includes('list=search')) return json({ query: { search: [{ title: 'Sam Star' }] } }); if (s.includes('extlinks')) return json({ query: { pages: [{ extlinks: [{ url: 'https://news.com/sam-star-dead' }, { url: 'https://web.archive.org/sam-star' }, { url: 'https://shop.com/hats' }] }] } }); throw new Error('down'); };
+  process.env.FIRECRAWL_API_KEY = process.env.TAVILY_API_KEY = 'k'; assert.deepEqual(await find('Sam Star is dead', 5), [{ url: 'https://a.com/1' }]); tavily = false; seen.length = 0;
+  assert.deepEqual(await find('Sam Star is dead', 5), [{ url: 'https://en.wikipedia.org/wiki/Sam_Star' }, { url: 'https://news.com/sam-star-dead' }]); assert.ok(!seen.includes('api.firecrawl.dev')); assert.deepEqual(pickLinks(['junk', 'https://x.com/sam-star'], ['Sam', 'Star'], 3), []);
+});
 test('a shared link cannot be edited', () => { const f = { headline: 'x', parts: [] }, k = seal(f); assert.deepEqual(unseal(k), f); const [a, b] = k.split('.'); for (const bad of [`${a}A.${b}`, `${a}.${b.slice(1)}A`, a, '', '.', `${seal({ headline: 'y' }).split('.')[0]}.${b}`]) assert.equal(unseal(bad), null); });
 
 const ask = async (job, x) => job !== 'trace' ? {} : ({ parts: [{ quote: x.headline }], sources: x.sources.map(s => ({ id: s.id, kind: 'story' })), evidence: [{ part: 0, source: x.sources[0].id, stance: 'supports', quote: x.sources[0].text.slice(0, 40) }] }), label = () => 'test AI';
@@ -38,8 +44,8 @@ test('it goes looking for the original that everyone credits', async () => {
   const lab = 'The Lab studied 900 people. Coffee drinkers slept twelve per cent less. '.repeat(5), asked = [];
   const think = async (job, x) => { if (job === 'origin') return { claim_type: 'measure', sources: x.sources.map(s => s.text.startsWith('The Lab studied') ? { id: s.id, publisher: 'The Lab', kind: 'original' } : { id: s.id, kind: 'story', based_on: { id: x.sources.find(o => o.text.startsWith('The Lab studied'))?.id, name: 'The Lab', quote: 'the lab said on Monday' } }) };
     if (job === 'second') return { answers: x.pairs.map(p => ({ n: p.n, relation: 'same' })) }; const o = x.sources.find(s => s.text.startsWith('The Lab studied')); return { parts: [{ quote: x.headline }], evidence: [{ part: 0, source: o.id, stance: 'supports', quote: 'Coffee drinkers slept twelve per cent less' }] }; };
-  const r = await check({ claim: 'Coffee costs you sleep', sources: [] }, () => {}, { ask: think, label, page: null, hard: null, search: async (q, n, exact) => { asked.push(q); return q.includes('fact check') ? [] : exact ? [{ url: 'https://lab.org/study', text: lab }] : [{ url: 'https://one.com/a', text: para }, { url: 'https://two.com/b', text: para }]; } });
-  assert.equal(asked[2], 'The Lab Coffee costs you sleep'); assert.equal(judge(r.file).overall, 'backed'); assert.equal(judge(r.file).roots.length, 1); assert.equal(r.file.sources[2].name, 'The Lab');
+  const r = await check({ claim: 'Coffee costs you sleep', sources: [] }, () => {}, { ask: think, label, page: null, hard: null, search: async (q, n, exact) => { asked.push(q); return exact ? [{ url: 'https://lab.org/study', text: lab }] : [{ url: 'https://one.com/a', text: para }, { url: 'https://two.com/b', text: para }]; } });
+  assert.equal(asked[1], 'The Lab Coffee costs you sleep'); assert.equal(judge(r.file).overall, 'backed'); assert.equal(judge(r.file).roots.length, 1); assert.equal(r.file.sources[2].name, 'The Lab');
 });
 test('the server: progress, sharing, limits and memory', async t => {
   const reply = { parts: [{ quote: 'Coffee costs you sleep' }], sources: [{ id: 's1', kind: 'original' }], evidence: [{ part: 0, source: 's1', stance: 'supports', quote: 'Coffee drinkers slept twelve per cent less' }] };

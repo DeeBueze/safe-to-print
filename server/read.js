@@ -24,7 +24,7 @@ export function goodUrl(text, allow = isPublic) {
   u.hash = ''; return u;
 }
 
-const SIZE = 2e6, TIME = 9000;
+const SIZE = 2e6, TIME = 7000;
 // The address is checked at the moment of connecting, so a name that changes its
 // answer between the check and the visit gains nothing.
 const lookup = allow => (host, o, done) => dns.lookup(host, { all: true }, (e, all) => {
@@ -81,7 +81,7 @@ export function pageText(html) {
   const pick = a => tidy(decode(a.join(''))), inner = pick(main), outer = pick(all); let text = inner.length > 400 ? inner : outer;
   // Some pages keep the article only in their machine-readable data.
   const body = /"articleBody"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(ld)?.[1]; if (body && body.length > text.length) try { text = tidy(decode(JSON.parse(`"${body}"`))); } catch { /* keep what we have */ }
-  return { title: tidy(meta['og:title'] || decode(title)).slice(0, 300), site: tidy(meta['og:site_name'] || '').slice(0, 60), when: (meta['article:published_time'] || '').slice(0, 10), text: `${meta['og:title'] || ''}\n${text}`.trim().slice(0, 6e4) };
+  return { title: tidy(meta['og:title'] || decode(title)).slice(0, 300), site: /^https?:|\//.test(meta['og:site_name'] || '') ? '' : tidy(meta['og:site_name'] || '').slice(0, 60), when: (meta['article:published_time'] || '').slice(0, 10), text: `${meta['og:title'] || ''}\n${text}`.trim().slice(0, 6e4) };
 }
 
 // The AI gets the opening and the paragraphs that talk about the claim, in order.
