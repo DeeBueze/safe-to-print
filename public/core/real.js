@@ -1,0 +1,148 @@
+// Real claims. The AI reads the sources and points at exact words in them. This
+// file decides what those words add up to. It never asks the AI for a verdict,
+// and it never says a claim is true: only what the evidence given supports.
+
+const str = (v, n = 300) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
+const num = v => v === null || v === undefined || v === '' || typeof v === 'boolean' || !Number.isFinite(Number(v)) ? null : Number(v);
+const list = (v, n) => (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object').slice(0, n);
+export const norm = s => String(s ?? '').toLowerCase().replace(/[‘’‛′`]/g, "'").replace(/[“”„″]/g, '"').replace(/[‐-―−]/g, '-').replace(/…/g, '...').replace(/\s+/g, ' ').trim();
+const holds = (text, quote) => norm(quote).length > 0 && norm(text).includes(norm(quote));
+
+// ---------- numbers ----------
+const UNITS = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const PART = { half: 50, halved: 50, halves: 50, third: 33, quarter: 25, fifth: 20, tenth: 10, doubled: 100, doubles: 100, double: 100, tripled: 200, triples: 200 };
+const BIG = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12, k: 1e3, m: 1e6, bn: 1e9 };
+// Every number a piece of text states, in digits or in words.
+export function numbersIn(text) {
+  const out = [], words = norm(text).replace(/(\d),(?=\d{3}\b)/g, '$1').match(/\d+(?:\.\d+)?|[a-z]+/g) || [];
+  words.forEach((w, i) => {
+    let v = /^\d/.test(w) ? Number(w) : UNITS.includes(w) ? UNITS.indexOf(w) : TENS[w] ?? null;
+    if (TENS[w] && UNITS.indexOf(words[i + 1]) > 0 && UNITS.indexOf(words[i + 1]) < 10) out.push(v + UNITS.indexOf(words[i + 1]));
+    if (v !== null) { out.push(v); if (BIG[words[i + 1]]) out.push(v * BIG[words[i + 1]]); }
+    if (PART[w]) out.push(PART[w]);
+  });
+  return out;
+}
+const same = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+const states = (text, v) => numbersIn(text).some(x => same(x, Math.abs(v)));
+export function matches(claimed, how, found) {
+  const places = (String(claimed).split('.')[1] || '').length;
+  if (how === 'about') return Math.abs(found - claimed) <= Math.abs(claimed) * 0.1;
+  if (how === 'min') return found >= claimed; if (how === 'over') return found > claimed;
+  if (how === 'max') return found <= claimed; if (how === 'under') return found < claimed;
+  return same(Number(found.toFixed(places)), claimed);
+}
+
+// ---------- checking the AI's work ----------
+// sources: [{ id, name, url, from, text }]. Anything the AI says that is not in the
+// text is thrown out here and counted.
+export function cleanTrace(headline, sources, out) {
+  const ids = new Map(sources.map(s => [s.id, s])), said = new Map(list(out?.sources, 12).map(s => [s.id, s]));
+  let dropped = 0;
+  const parts = [], index = new Map();
+  list(out?.parts, 5).forEach((p, i) => {
+    const quote = str(p.quote, 240); if (!holds(headline, quote)) { dropped++; return; }
+    let number = num(p.number); if (number !== null && !states(quote, number)) number = null;
+    index.set(i, parts.length); parts.push({ quote, number, how: ['about', 'min', 'max', 'over', 'under'].includes(p.how) ? p.how : 'exact' });
+  });
+  if (!parts.length) parts.push({ quote: headline, number: null, how: 'exact' });
+  // A figure in the headline that the AI passed over is shown as unchecked.
+  for (const m of headline.matchAll(/[£$€₦]?\d[\d,.]*\d?\s*(?:%|per ?cent|million|billion|thousand)?/gi)) { const q = m[0].trim().replace(/[.,]$/, ''); if (!parts.some(p => holds(p.quote, q))) parts.push({ quote: q, number: null, how: 'exact', skipped: true }); }
+
+  const cleaned = sources.map(s => {
+    const a = said.get(s.id) || {}, b = a.based_on && typeof a.based_on === 'object' ? a.based_on : null, r = a.replaced_by && typeof a.replaced_by === 'object' ? a.replaced_by : null;
+    let kind = ['original', 'check'].includes(a.kind) ? a.kind : 'story', link = null, old = null;
+    if (b) {
+      const to = ids.has(b.id) && b.id !== s.id ? b.id : str(b.name, 70), quote = str(b.quote);
+      if (to && quote && holds(s.text, quote)) link = { to, quote }; else if (to) dropped++;
+    }
+    // Something that got its number from elsewhere is not the original, whatever the AI calls it.
+    if (kind === 'original' && link && (ids.has(link.to) || !norm(s.name).includes(norm(link.to)))) kind = 'story';
+    if (r && ids.has(r.id) && r.id !== s.id && holds(ids.get(r.id).text, str(r.quote))) old = { by: r.id, quote: str(r.quote) };
+    return { id: s.id, name: str(s.name, 70), url: s.url || null, from: s.from || (s.url ? 'link' : 'paste'), kind, link, old };
+  });
+
+  const evidence = [];
+  for (const e of list(out?.evidence, 40)) {
+    const p = index.get(num(e.part)), s = ids.get(e.source), quote = str(e.quote, 400);
+    if (p === undefined || !s || !['supports', 'contradicts', 'narrower'].includes(e.stance) || norm(quote).length < 8 || !holds(s.text, quote)) { dropped++; continue; }
+    const part = parts[p], before = num(e.before), after = num(e.after); let number = num(e.number), stance = e.stance, note = '', sum = null;
+    if (before > 0 && after !== null && states(quote, before) && states(quote, after)) { number = Math.abs((after - before) / before * 100); sum = [before, after]; }
+    else if (number !== null && !states(quote, number)) number = null;
+    if (number === null && part.number !== null && states(quote, part.number)) number = part.number;
+    if (part.number !== null && stance !== 'contradicts') {
+      // It backs a figure only if it gives one, and only if the sum agrees.
+      if (number === null) { if (stance === 'supports') continue; }
+      else if (!matches(part.number, part.how, number)) { stance = 'contradicts'; note = `The headline says ${part.number}. This says ${Math.round(number * 10) / 10}.`; }
+    }
+    if (stance === 'narrower') note = str(e.missing, 140);
+    evidence.push({ p, s: s.id, stance, quote, ...(number !== null && { number }), ...(note && { note }), ...(sum && { sum }) });
+  }
+  const trail = list(out?.trail, 6).map(t => ({ from: str(t.from, 70), to: str(t.to, 70), s: t.source, quote: str(t.quote) })).filter(t => t.from && t.to && norm(t.from) !== norm(t.to) && ids.has(t.s) && holds(ids.get(t.s).text, t.quote));
+  const file = { v: 1, headline, parts, sources: cleaned, evidence, trail, dropped };
+  return { ...file, lines: cleanLines(file, sources, Array.isArray(out?.lines) ? out.lines : []) };
+}
+
+// ---------- who got it from whom ----------
+const key = s => norm(s).replace(/^the /, '').replace(/[^a-z0-9 ]/g, '').trim();
+export function origins(file) {
+  const by = new Map(file.sources.map(s => [s.id, s])), roots = new Map(), route = {};
+  for (const s of file.sources) {
+    const path = [s.id]; let at = s, end = null;
+    while (at.link && by.has(at.link.to) && !path.includes(at.link.to)) { at = by.get(at.link.to); path.push(at.id); }
+    if (at.link && !by.has(at.link.to)) {
+      let name = at.link.to; const seen = new Set([key(name)]);
+      for (let t; (t = file.trail.find(x => key(x.from) === key(name) && !seen.has(key(x.to))));) { name = t.to; seen.add(key(name)); }
+      end = { id: `x:${key(name)}`, name, given: false, via: key(name) === key(at.link.to) ? null : at.link.to };
+    } else end = { id: at.id, name: at.name, given: at.kind === 'original', silent: at.kind !== 'original' };
+    const r = roots.get(end.id) || roots.set(end.id, { ...end, from: [] }).get(end.id);
+    r.via ||= end.via; r.from.push(s.id); route[s.id] = end.id;
+  }
+  return { roots: [...roots.values()], route };
+}
+
+// ---------- the verdict ----------
+// From worst to best. The whole claim gets the worst verdict of its parts.
+export const ORDER = ['against', 'split', 'narrow', 'doubt', 'repeated', 'none', 'backed'];
+export function judge(file) {
+  const by = new Map(file.sources.map(s => [s.id, s])), o = origins(file);
+  const parts = file.parts.map((part, i) => {
+    const proof = file.evidence.filter(e => e.p === i && !by.get(e.s).old), first = proof.filter(e => by.get(e.s).kind === 'original'), has = (l, k) => l.some(e => e.stance === k);
+    const verdict = has(first, 'contradicts') ? (has(first, 'supports') ? 'split' : 'against') : has(first, 'narrower') ? 'narrow' : has(first, 'supports') ? 'backed'
+      : has(proof, 'contradicts') ? 'doubt' : has(proof, 'narrower') ? 'narrow' : has(proof, 'supports') ? 'repeated' : 'none';
+    const want = { against: 'contradicts', narrow: 'narrower', backed: 'supports', doubt: 'contradicts', repeated: 'supports' }[verdict], rank = e => (by.get(e.s).kind === 'original' ? 0 : 2) + (e.stance === want ? 0 : 1);
+    const sorted = [...proof].sort((a, b) => rank(a) - rank(b)), rests = (first.length ? first : proof).filter(e => !want || e.stance === want);
+    return { ...part, verdict, proof: sorted, firstHand: first.length > 0, pasted: rests.length > 0 && rests.every(e => by.get(e.s).from === 'paste') };
+  });
+  const overall = ORDER.find(v => parts.some(p => p.verdict === v));
+  const missing = o.roots.filter(r => !r.given && !r.silent).map(r => ({ name: r.name, via: r.via, stories: r.from.filter(id => by.get(id).kind === 'story').length || r.from.length }));
+  return { overall, parts, ...o, missing, stories: file.sources.filter(s => s.kind !== 'original').length };
+}
+
+// ---------- what you can say instead ----------
+const COMMON = new Set('about above after again against agency all along also among and another are around because been before being below between both but can could does doing down during each either evidence every everyone fact find finding findings for found from group had has have headline her here him his how however into its itself just less like linked many may might more most much near nearly not now number of off official once one only original other others our out over own part people per percent cent portion raise raised raises rise risk said same say says scientists shows since some somewhat source sources still study such suggests than that the their them then there these they this those though through under until up use used using was were what when where whether which while who whose will with within without would year years your increase increases decrease lower higher according report reports reported experts'.split(' '));
+const words = s => norm(s).match(/[a-z]{4,}/g) || [], stem = w => w.replace(/(ing|ed|en|es|s|er|ly|al)$/, '').slice(0, 5);
+function cleanLines(file, sources, lines) {
+  const by = new Map(file.sources.map(s => [s.id, s])), v = judge(file);
+  const good = v.parts.filter(p => p.firstHand && ['backed', 'narrow'].includes(p.verdict)).flatMap(p => p.proof.filter(e => by.get(e.s).kind === 'original'));
+  if (!good.length) return [];
+  const support = good.map(e => e.quote).join(' '), allowed = numbersIn(support), known = new Set(words(`${support} ${good.map(e => by.get(e.s).name).join(' ')} ${v.parts.filter(p => ['backed', 'narrow'].includes(p.verdict)).map(p => p.quote).join(' ')}`).map(stem));
+  return lines.map(l => str(l, 220)).filter(l => l.length > 15 && numbersIn(l).every(x => allowed.some(y => same(x, y))) && words(l).every(w => COMMON.has(w) || known.has(stem(w)))).slice(0, 2);
+}
+const many = (n, one) => `${n} ${n === 1 ? one : one === 'story' ? 'stories' : `${one}s`}`;
+export function sayInstead(file) {
+  const v = judge(file), by = new Map(file.sources.map(s => [s.id, s]));
+  if (file.lines?.length && v.parts.some(p => p.firstHand && ['backed', 'narrow'].includes(p.verdict))) return { text: file.lines[0], ai: true };
+  for (const p of v.parts) { const e = p.proof[0]; if (e && p.firstHand) return { text: `${by.get(e.s).name}: “${e.quote}”`, ai: false }; }
+  const top = [...v.missing].sort((a, b) => b.stories - a.stories)[0], against = v.parts.some(p => p.verdict === 'doubt');
+  if (top) return { text: `${many(top.stories, 'story')} ${top.stories === 1 ? 'takes' : 'take'} this from ${top.via ? `${top.via}, which took it from ${top.name}` : top.name}${against ? ', and another report disputes it' : ''}. I have not seen the original.`, ai: false };
+  return { text: v.stories ? 'I have seen this reported, but nobody shows where it came from.' : 'I cannot find where this came from, so I am not passing it on.', ai: false };
+}
+
+// The reader knows better? They can say which source is the original. The result
+// records that a person made the change.
+export function setKind(file, id, kind) {
+  if (!['original', 'story', 'check'].includes(kind) || !file.sources.some(s => s.id === id)) return file;
+  return { ...file, sources: file.sources.map(s => s.id === id ? { ...s, kind, byReader: true } : s) };
+}

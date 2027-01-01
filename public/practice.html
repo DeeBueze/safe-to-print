@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" data-look="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Safe to Print</title>
+<meta name="claude:search" content="Safe to Print, a headline fact checker for a newsroom deadline. Type a headline and see whether the original records support it, with animated charts, a timeline of evidence, and the strongest line that can be printed. Dark violet and coral look with a light mode.">
+<meta name="description" content="Checks a headline against the original records, and finds the strongest line you can print now.">
+<script>try{document.documentElement.dataset.look=localStorage.getItem('look')||'dark'}catch{}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+<nav>
+  <strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h7"/><path class="tick" d="m13 17 3 3 6-7"/></svg>Safe to Print</strong>
+  <span id="mode">Checking AI…</span>
+  <button id="look" type="button"><span id="look-name">Light mode</span></button>
+</nav>
+<header><div>
+  <h1>Five stories say 40%.<br><em>Can you print it?</em></h1>
+  <p class="lead">Five articles can copy one mistake. This desk follows the number back to its source, checks the original records, and gives you the strongest line you can print.</p>
+  <div class="row"><button class="main" id="play" type="button">Play the story</button><a class="button" href="#own">Check your own headline</a></div></div>
+  <div id="front" aria-label="The headline before and after checking"><div class="mast"><b>The Front Page</b><span id="front-note"></span></div><p id="front-line"></p><div id="front-stamp"></div><div class="columns" aria-hidden="true"><i></i><i></i><i></i></div></div>
+</header>
+
+<main>
+<ol id="steps" aria-label="The deadline"></ol><p id="news" aria-live="polite"></p>
+
+<section class="desk">
+  <div class="card paper">
+    <h2>The headline</h2>
+    <form id="ask"><textarea id="headline" rows="2" maxlength="240" aria-label="Headline to check" spellcheck="false"></textarea><button class="main" id="check" type="submit">Check it</button></form>
+    <div id="verdict" aria-live="polite"></div>
+    <div id="reading"></div>
+    <div id="life"></div>
+  </div>
+  <div class="card lit">
+    <p id="news2" aria-hidden="true"></p><h2>The strongest line you can print now</h2>
+    <p id="best" aria-live="polite"></p>
+    <div id="rests"></div>
+    <div id="need"></div>
+    <div class="row"><button id="use-best" type="button">Check this line</button><button id="write" type="button">More ways to say it</button></div>
+    <div id="written" aria-live="polite"></div>
+  </div>
+</section>
+
+<section><h2 id="charts-title">Same records, three questions</h2><p class="sub" id="charts-sub"></p><div id="charts"></div>
+  <details class="card" id="table-box"><summary>See every number and the record it came from</summary><div id="table"></div></details></section>
+
+<section id="tries-box"><h2>Change a few words, change the question</h2><p class="sub">Press one and see what happens to the verdict.</p><div id="tries" class="chips"></div></section>
+
+<section id="records-box"><h2>What is on the desk</h2><p class="sub">Only original records count as proof. A corrected file replaces the old one, however many people cite the old one.</p><div id="records"></div><p id="expert" class="card" hidden></p></section>
+
+<section id="trace-box"><h2 id="trace-title"></h2><p class="sub" id="trace-sub"></p>
+  <div id="stage"><svg aria-hidden="true"></svg><div id="stories"></div><div id="origin"></div></div>
+  <div id="trace-out" aria-live="polite"></div><div class="row"><button id="retrace" type="button">Trace them again</button></div></section>
+
+<section><h2>Why not just count who agrees?</h2><p class="sub" id="shortcuts-sub"></p><div id="shortcuts"></div><p class="sub" id="bench"></p></section>
+
+<section id="own"><h2>Check your own headline</h2><p class="sub">Paste a headline and its sources. Say which ones are original records, such as a meter log or a spreadsheet. Two periods, up to five places. Live AI reads the text, so do not paste anything private.</p>
+  <form id="own-form" class="card">
+    <label>Headline<input id="own-headline" maxlength="240" placeholder="Café Lumo cut food waste by 30%"></label>
+    <div id="own-sources"></div>
+    <div class="row"><button type="button" id="own-add">Add a source</button><button type="button" id="own-example">Fill in an example</button><button class="main" type="submit" id="own-go">Check my story</button></div>
+    <p id="own-note" role="status"></p>
+  </form></section>
+
+<section class="how"><h2>How it works</h2><ol>
+  <li><b>AI reads the words.</b> It turns a headline into a question: how much of what, where, and by how much. It also finds where each story got its number.</li>
+  <li><b>Code does the sums.</b> Every percentage is worked out from the original records. The AI is never asked if a headline is true.</li>
+  <li><b>Code checks the AI.</b> A number the AI invents, or a quote that is not in the source, is thrown out. Headlines it writes are checked like any other.</li></ol>
+  <p class="sub">Limits: it can only check amounts for two periods. It cannot tell whether a record itself is honest. All companies and papers here are made up.</p></section>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<script type="module" src="app.js"></script>
+</body></html>
