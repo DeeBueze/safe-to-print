@@ -6,6 +6,8 @@ Paste a headline. Safe to Print follows it back to where it started, shows what 
 
 **Try it: https://safe-to-print.onrender.com** (free hosting, so the first visit can take about a minute to wake up)
 
+**Watch the demo video:** [2:39 on Google Drive](https://drive.google.com/file/d/1I7SL9of4YBI4Fs22j9udaNsKpmyEO8iK/view)
+
 - **Check a claim** (`/`) works on real news. Paste a claim or a link, and get a result you can share.
 - **Newsroom demo** (`/practice.html`) plays the case in the brief, with its late update and its correction, and lets you ask questions about it.
 
