@@ -30,4 +30,5 @@ test('a visitor cannot dodge the limits by claiming another address', async t =>
   const me = await code(3914); for (const h of [{ 'x-forwarded-for': '1.2.3.4' }, { 'cf-connecting-ip': '1.2.3.4' }]) assert.equal(await code(3914, h), me);
   const cf = (ip, more) => code(3915, { 'cf-connecting-ip': ip, ...more }), a = await cf('8.8.8.8'); assert.equal(await cf('8.8.8.8', { 'x-forwarded-for': '9.9.9.9' }), a); assert.notEqual(await cf('8.8.4.4'), a);
   assert.equal(await cf('2a00:1:2:3::5'), await cf('2a00:1:2:3:9:9:9:9')); assert.notEqual(await cf('2a00:1:2:4::5'), await cf('2a00:1:2:3::5')); assert.equal(await cf('2a00::1'), await cf('2a00:0:0:0:1::'));
+  const xff = v => code(3915, { 'x-forwarded-for': v }); assert.equal(await xff('1.1.1.1, 8.8.8.8, 10.0.0.1'), a); assert.equal(await xff('5.5.5.5, 8.8.8.8, 10.0.0.1'), a);
 });

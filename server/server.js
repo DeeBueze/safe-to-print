@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Budget } from './budget.js';
+import { isPublic } from './read.js';
 import { setKind } from '../public/core/real.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), pub = join(root, 'public');
@@ -18,12 +19,21 @@ const { check } = await import('./check.js'), { seal, unseal } = await import('.
 
 const number = (name, usual) => Number(process.env[name]) > 0 ? Number(process.env[name]) : usual;
 const budget = new Budget({ perVisitor: number('AI_CALLS_PER_VISITOR_HOUR', 120), perDay: number('AI_CALLS_PER_DAY', 3000) });
-// Who is asking, for the limits. A visitor can write anything in x-forwarded-for, so
-// it is never used. On Render every request comes through Cloudflare, which sets
-// cf-connecting-ip itself. Anywhere else, the address of the connection counts.
+// Who is asking, for the limits. A visitor can write anything at the start of
+// x-forwarded-for, so that part is never used. On Render every request comes through
+// Cloudflare, which sets cf-connecting-ip itself and refuses requests that bring their
+// own. Should it be missing, the last public address in x-forwarded-for is used, which
+// was added on the way in. Anywhere else, the address of the connection counts.
 // One home often holds a whole block of IPv6 addresses, so the block counts as one.
 const block = ip => { if (!isIPv6(ip) || /^::ffff:/i.test(ip)) return ip; const [l, r] = ip.toLowerCase().split('::'), left = l ? l.split(':') : [], right = r ? r.split(':') : []; return (r === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]).slice(0, 4).map(x => x.replace(/^0+(?=.)/, '')).join(':'); };
-const addressOf = req => { const cf = process.env.RENDER && req.headers['cf-connecting-ip']; return block(cf && isIP(cf) ? cf : String(req.socket.remoteAddress)); };
+const whoIs = req => {
+  if (process.env.RENDER) {
+    const cf = req.headers['cf-connecting-ip'], last = String(req.headers['x-forwarded-for'] || '').split(',').map(x => x.trim()).reverse().find(x => isPublic(x));
+    if (cf && isIP(cf)) return [cf, 'cloudflare']; if (last) return [last, 'proxy'];
+  }
+  return [String(req.socket.remoteAddress), 'connection'];
+};
+const addressOf = req => block(whoIs(req)[0]);
 // A short code for the visitor, shown only to them, so the limits can be tested.
 const salt = randomBytes(16), codeOf = req => createHash('sha256').update(salt).update(addressOf(req)).digest('hex').slice(0, 6);
 
@@ -82,7 +92,7 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('referrer-policy', 'no-referrer');
-    if (url.pathname === '/api/health') return send(res, 200, { live: live(), label: label(), search: searchState(), visitor: codeOf(req), ...(troubles() ? { recent: troubles() } : live() ? {} : { reason: problems() }) });
+    if (url.pathname === '/api/health') return send(res, 200, { live: live(), label: label(), search: searchState(), visitor: codeOf(req), toldBy: whoIs(req)[1], ...(troubles() ? { recent: troubles() } : live() ? {} : { reason: problems() }) });
     const job = url.pathname.match(/^\/api\/(\w+)$/)?.[1];
     if (job) {
       if (req.method === 'POST' && job === 'check') { try { return await real(req, res); } catch (e) { if (res.headersSent) return res.end(); return send(res, Number.isInteger(e.code) ? e.code : 400, { error: e instanceof TypeError || e instanceof SyntaxError ? 'That request was not valid.' : e.message }); } }
