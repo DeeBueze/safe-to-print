@@ -52,13 +52,17 @@ async function drawMap(v = judge(file)) {
   $('from').innerHTML = left.map(s => link(s, 'node', `${esc(s.name)}<small>${esc(s.from === 'paste' ? 'pasted text' : host(s.url))}</small>`)).join('') || '<p class="small">No retellings. You went straight to the original.</p>';
   $('roots').innerHTML = [...roots.map(r => `<div class="node root${r.given ? '' : ' gone'}" data-root="${esc(r.id)}">${(c => c > 1 ? `<b>${c}×</b>` : '')(r.from.filter(x => x !== r.id).length)}${esc(r.name)}<small>${r.given ? 'The original' : r.via ? `through ${esc(r.via)}. Not shown` : 'Named, but not shown'}</small></div>`), ...(silent.length ? [`<div class="node root gone" data-root="?">${silent.length > 1 ? `<b>${silent.length}×</b>` : ''}No source given<small>They do not say who told them</small></div>`] : [])].join('');
   const svg = $('wires').querySelector('svg'); svg.innerHTML = '<defs><linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="0" x2="700"><stop stop-color="#ff4d0d"/><stop offset="1" stop-color="#ffb648"/></linearGradient></defs>';
-  await wait(350); if (mine !== run) return;
+  await Promise.all([wait(350), document.fonts.ready]); if (mine !== run) return;
   const box = $('wires').getBoundingClientRect(), cards = [...$('from').children], gone = new Set(silent.map(r => r.id)), lit = r => $('roots').querySelector(`[data-root="${CSS.escape(r)}"]`);
-  for (const [i, s] of left.entries()) {
-    const r = lit(gone.has(v.route[s.id]) ? '?' : v.route[s.id]), a = cards[i].getBoundingClientRect(), b = { x: $('roots').offsetLeft, y: $('roots').offsetTop + r.offsetTop - ($('roots').offsetParent === r.offsetParent ? $('roots').offsetTop : 0) + r.offsetHeight / 2 };
-    const x1 = a.right - box.left + 3, y1 = a.top - box.top + a.height / 2, x2 = b.x - 4, mid = (x1 + x2) / 2, d = `M${x1} ${y1} C${mid} ${y1} ${mid} ${b.y} ${x2} ${b.y}`;
+  // Measure everything first: the page may scroll while the lines are drawn.
+  const lines = left.map((s, i) => {
+    const r = lit(gone.has(v.route[s.id]) ? '?' : v.route[s.id]), a = cards[i].getBoundingClientRect(), row = $('roots').getBoundingClientRect(), x1 = a.right - box.left + 3, y1 = a.top - box.top + a.height / 2, x2 = row.left - box.left - 4, mid = (x1 + x2) / 2;
+    const y2 = row.top - box.top + [...$('roots').children].slice(0, [...$('roots').children].indexOf(r)).reduce((t, k) => t + k.offsetHeight + 10, 0) + r.offsetHeight / 2;
+    return { r, card: cards[i], d: `M${x1} ${y1} C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}` };
+  });
+  for (const { r, card, d } of lines) {
     svg.insertAdjacentHTML('beforeend', `<path pathLength="1" d="${d}"/>${calm ? '' : `<circle r="3.5" opacity="0"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" path="${d}"/></circle>`}`);
-    const p = [...svg.querySelectorAll('path')].at(-1), dot = calm ? null : [...svg.querySelectorAll('circle')].at(-1); void p.getBoundingClientRect(); p.classList.add('on'); cards[i].classList.add('lit');
+    const p = [...svg.querySelectorAll('path')].at(-1), dot = calm ? null : [...svg.querySelectorAll('circle')].at(-1); void p.getBoundingClientRect(); p.classList.add('on'); card.classList.add('lit');
     await wait(260); if (mine !== run) return; r.classList.add('on'); dot?.setAttribute('opacity', '1'); dot?.firstChild.beginElement?.();
   }
   await wait(200); if (mine !== run) return; $('roots').querySelectorAll('.root').forEach(r => r.classList.add('on'));

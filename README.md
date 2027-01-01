@@ -1,10 +1,30 @@
 # Safe to Print
 
-**Five stories say 40%. Can you print it?** An entry for HackOrbit, Problem 3: *Five sources, one claim*.
+**Is it true, or just repeated?** An entry for HackOrbit, Problem 3: *Five sources, one claim*.
 
-An editor pastes a headline. Safe to Print says whether the original records support it, why, and what the strongest line is that could be printed right now.
+Paste a headline. Safe to Print follows it back to where it started, shows what the original really says, and gives you a sentence you can safely share, with the proof attached.
 
-## What it does with the case in the brief
+- **Check a claim** (`/`) works on real news. Paste a claim or a link, add pages if you have them, and get a result you can share as a link or a picture.
+- **Newsroom demo** (`/practice.html`) plays the case in the brief, with its late update and its correction.
+
+## How a real claim is checked
+
+1. **The server reads the pages** (`server/read.js`), and looks for more if fewer than four are given (`server/find.js`).
+2. **AI points at words.** For each part of the claim it gives the exact quote that backs it, goes against it, or backs only something narrower. It also says who each page got the claim from. It is never asked for a verdict.
+3. **Code checks and decides** (`public/core/real.js`). A quote that is not on the page is thrown out. Code compares the numbers and works out percentages from before and after figures. Then it gives the verdict.
+
+Rules that matter:
+- **Ten copies are one source.** Pages that lead to the same place count once.
+- **Only an original can back a claim.** If every page is a retelling, the answer is "repeated, not proven", and the page names what nobody has shown.
+- **A withdrawn source stops counting**, however many people still cite it.
+- **We never say "true".** We say what the given sources support. Pasted text is always marked, because it could be made up.
+- **People can disagree.** Anyone can change what a source is. The verdict updates, and the result says a reader changed it.
+
+Shared links hold the whole result and a signature, so nothing is stored and an edited link will not open. The reader of links only visits public addresses, checks every redirect, and limits size and time. Checks and searches have hourly and daily limits.
+
+The two saved examples are real claims with real pages. We picked the quotes by hand, and they go through the same code as live ones.
+
+## The newsroom demo: what it does with the case in the brief
 
 | Time | What arrives | "Cut water use by 40% across its factories" | Strongest line you can print |
 |---|---|---|---|
@@ -15,7 +35,7 @@ An editor pastes a headline. Safe to Print says whether the original records sup
 
 The five stories trace back to one pilot at the East mill. They add no measurements.
 
-## How it works
+## How the demo works
 
 1. **AI reads language.** It turns a headline into a question (what, where, which way, how much), finds where each story got its number, and suggests wordings.
 2. **Code does the sums and gives every verdict** (`public/core/engine.js`). The AI is never asked whether a headline is true.
@@ -39,7 +59,7 @@ npm run bench      # compares ways of checking, no AI
 npm run eval       # compares AI and word rules at reading headlines, needs a key
 ```
 
-Set `GEMINI_API_KEY`, `OPENAI_API_KEY` or `MISTRAL_API_KEY` for live AI. Without one, simple word rules take over and the label at the top says so.
+Set `GEMINI_API_KEY`, `OPENAI_API_KEY` or `MISTRAL_API_KEY` for live AI. Without one, the demo uses simple word rules and says so, and new real claims cannot be checked. `FIRECRAWL_API_KEY` is optional: it searches the whole web and opens pages that block simple readers. Without it, the search covers only recent news, through GDELT.
 
 On Render: New, Web Service, choose this repository, and it reads `render.yaml`. Add one AI key under Environment. After each later upload, press Manual Deploy.
 
@@ -47,13 +67,16 @@ On Render: New, Web Service, choose this repository, and it reads `render.yaml`.
 
 - **Checking**, 20,000 random cases with gaps, copies and corrections, against a separate brute-force judge (`bench/compare.js`): checking the records gave the right verdict 100% of the time, trusting the most-cited file 92.7%, counting agreeing stories 27.5%. Counting approved a headline it should not have in 66.4% of cases, trusting the most-cited file in 6.1%, checking the records in none. The cases are invented, so this shows how the methods differ, not how often real papers are wrong.
 - **Reading, word rules only** (`bench/headlines.js`): 22 of 24 headlines they were tuned on and 11 of 16 others. This is why live AI matters. Live AI has not been measured yet.
+- **Real claims**: the rules have tests (`test/real.test.js`, `test/web.test.js`), but how often live AI finds the right words on real pages has not been measured.
 - **Trick headlines** (`bench/awkward.js`): we wrote 89 headlines meant to fool the word rules, such as "each mill used less water" or "experts confirm". 40 first got a verdict we did not accept. We changed the rules so that a headline with a word they do not know is never called safe, then added 14 more. All 103 now get a fair verdict and run as tests. They were used to fix the rules, so they do not show how the rules do on headlines nobody has tried.
 
 ## Limits
 
-- Two periods, up to five places, amounts only. It cannot check causes, and says so.
+- Real claims: up to seven pages at a time, and the AI can miss a quote or misjudge who is the original. That is why every quote is linked and every label can be changed. Some sites refuse to be read, so their text has to be pasted.
+- An original can be wrong or dishonest. We show what it says, not whether to believe it.
+- The demo: two periods, up to five places, amounts only. It cannot check causes, and says so.
 - It trusts what you mark as an original record. It cannot tell if a meter log is dishonest.
 - If the headline is misread, the verdict answers the wrong question. That is why the reading is always shown and can be changed.
-- All companies, papers and records here are fictional.
+- All companies, papers and records in the demo are fictional.
 
-Font: Montserrat, under the licence in `public/montserrat-license.txt`.
+Font: Sansation, under the licence in `public/sansation-license.txt`.

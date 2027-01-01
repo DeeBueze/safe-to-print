@@ -2,7 +2,7 @@ import { CASES } from './core/cases.js';
 import * as E from './core/engine.js';
 import { readHeadline, readStories } from './core/reader.js';
 import { PROMPTS } from './core/prompts.js';
-import { buildCase, cleanReading, cleanStories, frame, keepSafe } from './core/guard.js';
+import { cleanReading, cleanStories, frame, keepSafe } from './core/guard.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, x => `&#${x.charCodeAt(0)};`);
@@ -27,7 +27,7 @@ async function ai(job, data, { pressed = false } = {}) {
   if (server && !server.live) await health();
   if (!server?.live) return { error: 'Live AI is not available right now.' };
   try {
-    const r = await fetch(`api/${job}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...data, own: c.id === 'own' }) }), out = await r.json();
+    const r = await fetch(`api/${job}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }), out = await r.json();
     return r.ok ? out : { error: out.error };
   } catch { return { error: 'The server did not answer.' }; }
 }
@@ -72,7 +72,7 @@ function draw() {
 function drawSteps() {
   if ($('steps').dataset.case !== c.id + c.headline) { $('steps').dataset.case = c.id + c.headline; $('steps').innerHTML = c.steps.map((s, i) => `<li><button type="button" data-i="${i}"><b>${esc(s.name)}</b><small>${esc(s.title)}</small></button></li>`).join(''); }
   [...$('steps').querySelectorAll('button')].forEach((b, i) => { b.toggleAttribute('aria-current', i === step); b.classList.toggle('done', i <= step); });
-  $('news').textContent = $('news2').textContent = c.steps[step].news;
+  $('news').textContent = c.steps[step].news;
 }
 
 const PICK = () => ({ measure: [['use', E.measureName(c, 'use')], ['rate', E.rateName(c)], ['output', E.measureName(c, 'output')]], place: [['all', `the whole company`], ...c.places.map(p => [p.id, E.placeName(c, p.id)])], way: [['down', 'went down'], ['up', 'went up'], ['same', 'did not change'], ['', 'changed']] });
@@ -198,15 +198,14 @@ function drawStories() {
   $('trace-title').textContent = `${word}. How many sources?`; $('trace-sub').textContent = 'Each story says where it got the number. Follow them back.';
   $('stage').className = ''; $('stage').style.height = ''; $('trace-out').className = ''; $('trace-out').innerHTML = '';
   $('stories').innerHTML = stories.map(d => `<div class="story" data-id="${d.id}"><b>${esc(d.name)}</b><p>${esc(d.text).replace(/\d+(\.\d+)?%/g, '<mark>$&</mark>')}</p></div>`).join('');
-  $('stage').querySelector('svg').innerHTML = '<defs><linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="0" x2="900"><stop stop-color="#8b6cf6"/><stop offset=".6" stop-color="#d2508f"/><stop offset="1" stop-color="#e8703a"/></linearGradient></defs>';
+  $('stage').querySelector('svg').innerHTML = '<defs><linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="0" x2="900"><stop stop-color="#ff4d0d"/><stop offset="1" stop-color="#ffb648"/></linearGradient></defs>';
 }
 async function runTrace() {
   const mine = c, go = runTrace.go = (runTrace.go || 0) + 1, same = () => mine === c && go === runTrace.go; drawStories();
   const stories = c.docs.filter(d => d.kind === 'story'); if (!stories.length) return;
   $('retrace').disabled = true;
   if (!trace) {
-    trace = c.trace || null;
-    if (!trace) { const r = await ai('stories', { frame: frame(c), origins: c.origins.map(({ id, name }) => ({ id, name })), stories: stories.map(({ id, name, text }) => ({ id, name, text })) }); if (!same()) return; trace = (r.out && cleanStories(c, r.out)) || readStories(c); trace.by = r.out ? r.by : ''; }
+    const r = await ai('stories', { frame: frame(c), origins: c.origins.map(({ id, name }) => ({ id, name })), stories: stories.map(({ id, name, text }) => ({ id, name, text })) }); if (!same()) return; trace = (r.out && cleanStories(c, r.out)) || readStories(c); trace.by = r.out ? r.by : '';
   }
   const o = E.origins(c, trace.links), stage = $('stage'), svg = stage.querySelector('svg'), cards = new Map([...$('stories').children].map(k => [k.dataset.id, k]));
   // Layout positions, not screen ones, so scrolling in the middle does no harm.
@@ -225,7 +224,7 @@ async function runTrace() {
   stage.style.height = `${box.height}px`; void stage.offsetHeight; stage.classList.add('in'); stage.style.height = `${$('origin').offsetHeight + 64}px`;
   [...cards.values()].forEach((k, i) => { const [x, y, h] = mid(k), w = k.offsetWidth, turnBy = (i - (stories.length - 1) / 2) * 7; k.style.transform = `translate(${cx - x}px,${cy - y}px) rotate(${turnBy}deg) scale(${Math.min(1.5, $('origin').offsetWidth / w)},${$('origin').offsetHeight / (h * 2)})`; });
   const label = id => c.docs.find(d => d.id === id)?.name || c.origins.find(x => x.id === id)?.name, small = Object.entries(trace.small || {})[0];
-  $('trace-out').innerHTML = `<div class="card"><h3>Who copied whom</h3><ul>${stories.map(d => `<li><b>${esc(d.name)}</b> ${trace.links[d.id] ? `got it from <b>${esc(label(trace.links[d.id]))}</b>` : 'does not say where it got the number'}</li>`).join('')}</ul></div><div class="card"><h3>What the copies lost</h3>${small ? `<p>The ${esc(label(small[0]).toLowerCase())}'s small print says the number is ${esc(E.measureName(c, small[1].measure))} at ${esc(E.placeName(c, small[1].place))}. The stories that followed left that out.</p>` : '<p>No story explains what was measured, or where.</p>'}<br><p><b>${stories.length === 1 ? '1 story adds' : `${stories.length} stories add`} 0 new measurements.</b> Only the original records can prove the number.</p><p class="small">Traced by ${trace.by ? 'live AI' : c.id === 'own' ? 'AI, from the text you pasted' : 'simple word rules'}.</p></div>`;
+  $('trace-out').innerHTML = `<div class="card"><h3>Who copied whom</h3><ul>${stories.map(d => `<li><b>${esc(d.name)}</b> ${trace.links[d.id] ? `got it from <b>${esc(label(trace.links[d.id]))}</b>` : 'does not say where it got the number'}</li>`).join('')}</ul></div><div class="card"><h3>What the copies lost</h3>${small ? `<p>The ${esc(label(small[0]).toLowerCase())}'s small print says the number is ${esc(E.measureName(c, small[1].measure))} at ${esc(E.placeName(c, small[1].place))}. The stories that followed left that out.</p>` : '<p>No story explains what was measured, or where.</p>'}<br><p><b>${stories.length === 1 ? '1 story adds' : `${stories.length} stories add`} 0 new measurements.</b> Only the original records can prove the number.</p><p class="small">Traced by ${trace.by ? 'live AI' : 'simple word rules'}.</p></div>`;
   $('trace-out').className = 'on'; await wait(900); $('retrace').disabled = false;
 }
 
@@ -238,57 +237,34 @@ function shortcuts() {
 }
 function drawShortcuts(now) {
   const s = shortcuts(), best = E.strongest(s.popular, step).text, real = E.strongest(c, step).text;
-  $('shortcuts-sub').textContent = `The same headline, judged three ways at ${c.id === 'own' ? 'the same time' : step === 3 ? 'the end' : c.steps[step].name}.`;
+  $('shortcuts-sub').textContent = `The same headline, judged three ways at ${step === 3 ? 'the end' : c.steps[step].name}.`;
   $('shortcuts').innerHTML = `<div class="card"><h3>Count the stories</h3>${stamp(s.count, s.count === 'true' ? 'Print it' : 'Do not print')}<p>${s.agree} of ${s.n} stories give this number. Copies count as proof.</p></div>
     <div class="card"><h3>Trust the most-cited file</h3>${stamp(s.cited.verdict)}<p>${best !== real ? `It would still print: “${esc(best)}” The correction never reaches it.` : 'The same as checking the records, until someone corrects a file.'}</p></div>
     <div class="card ours"><h3>Safe to Print</h3>${stamp(now.verdict)}<p>Checks the exact question against the newest original records.</p></div>`;
 }
 
-// ---------- your own story ----------
-const EXAMPLE = { headline: 'Café Lumo cut food waste by 30%.', sources: [
-  ['City Eats blog', 'story', 'Café Lumo has cut food waste by 30%, its spring trial shows.'],
-  ['Harbour waste log', 'record', 'Café Lumo has two cafés, Harbour and Station. Harbour food waste: March 200 kg, April 210 kg.'],
-  ['Harbour till report', 'record', 'Harbour customers: March 1,000. April 1,500.'],
-  ['Station waste log', 'record', 'Station food waste: March 150 kg. April 120 kg.']] };
-function addSource([name = '', kind = 'story', text = ''] = []) {
-  if ($('own-sources').children.length >= 8) return;
-  const d = document.createElement('div'); d.className = 'source';
-  d.innerHTML = `<div class="two"><label>Name<input class="s-name" maxlength="60" value="${esc(name)}"></label><label>What is it?<select class="s-kind"><option value="story">A story or press release</option><option value="record"${kind === 'record' ? ' selected' : ''}>An original record</option></select></label></div><label>Text<textarea class="s-text" maxlength="3000">${esc(text)}</textarea></label>`;
-  $('own-sources').append(d);
-}
-addSource(); addSource(['', 'record']);
-$('own-add').onclick = () => addSource();
-$('own-example').onclick = () => { $('own-headline').value = EXAMPLE.headline; $('own-sources').innerHTML = ''; EXAMPLE.sources.forEach(addSource); };
-$('own-form').onsubmit = async e => {
-  e.preventDefault(); const note = $('own-note'), title = $('own-headline').value.trim();
-  const sources = [...$('own-sources').children].map(d => ({ name: d.querySelector('.s-name').value.trim(), kind: d.querySelector('.s-kind').value, text: d.querySelector('.s-text').value.trim() })).filter(s => s.text).map((s, i) => ({ ...s, name: s.name || `Source ${i + 1}` }));
-  if (!title || !sources.length) { note.textContent = 'Add a headline and at least one source.'; return; }
-  if (!sources.some(s => s.kind === 'record')) { note.textContent = 'Mark at least one source as an original record. Stories alone cannot prove a number.'; return; }
-  $('own-go').disabled = true; note.textContent = 'Reading your sources…';
-  const r = await ai('own', { headline: title, sources: sources.map((s, i) => ({ id: `s${i + 1}`, ...s })) }, { pressed: true });
-  $('own-go').disabled = false;
-  if (!r.out) { note.textContent = `${r.error} Your own story needs live AI to read it. The two stories at the top work without it.`; return; }
-  try { const built = buildCase(title, sources, r.out); note.textContent = ''; open(built); } catch (err) { note.textContent = err.message; }
-};
-
 // ---------- moving about ----------
+// One view at a time. Charts and story lines are measured, so draw them when shown.
+const panels = [...document.querySelectorAll('.panel')];
+function view(id) { for (const p of panels) p.hidden = p.id !== id; for (const b of $('views').children) b.setAttribute('aria-selected', b.dataset.id === id); if (id === 'v-charts') drawCharts(); }
+$('views').innerHTML = panels.map(p => `<button type="button" role="tab" data-id="${p.id}">${p.dataset.name}</button>`).join(''); $('views').onclick = e => { const b = e.target.closest('button'); if (b) view(b.dataset.id); }; view('v-desk');
 function open(next) {
   c = next; step = 0; trace = null; stop(); drawTries(); draw(); drawStories(); read(c.headline, { pressed: false }); seen = false; watch();
-  $('steps').scrollIntoView();
+  $('room').scrollIntoView();
 }
 function drawTries() {
   $('tries').innerHTML = c.tries.map(t => `<button type="button">${esc(t)}</button>`).join('');
-  $('tries').querySelectorAll('button').forEach(b => b.onclick = () => { read(b.textContent); document.querySelector('.desk').scrollIntoView(); });
+  $('tries').querySelectorAll('button').forEach(b => b.onclick = () => { read(b.textContent); document.querySelector('.paper').scrollIntoView({ block: 'center' }); });
   $('tries-box').hidden = c.tries.length < 2; frontPage();
   $('play').hidden = c.steps.length < 2;
-  document.querySelector('header h1').innerHTML = c.id === 'own' ? 'Your story.<br><em>Can you print it?</em>' : `${c.id === 'riverloom' ? 'Five stories say 40%.' : 'Three stories say 25%.'}<br><em>Can you print it?</em>`;
+  document.querySelector('header h1').innerHTML = `${c.id === 'riverloom' ? 'Five stories say 40%.' : 'Three stories say 25%.'}<br><em>Can you print it?</em>`;
 }
 function go(i) { step = i; draw(); }
 function stop() { clearTimeout(playing); playing = 0; $('steps').classList.remove('playing'); $('play').textContent = 'Play the story'; }
 const PACE = 6500;
 $('play').onclick = () => {
   if (playing) return stop();
-  $('play').textContent = 'Stop'; (innerWidth < 900 ? document.querySelector('.lit') : $('steps')).scrollIntoView(); read(c.headline, { quick: true }); go(0);
+  $('play').textContent = 'Stop'; $('room').scrollIntoView(); read(c.headline, { quick: true }); go(0);
   $('steps').style.setProperty('--wait', `${PACE}ms`); $('steps').classList.add('playing');
   const next = () => { if (step >= c.steps.length - 1) return stop(); go(step + 1); playing = setTimeout(next, PACE); }; playing = setTimeout(next, PACE);
 };
@@ -298,7 +274,7 @@ $('headline').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); re
 $('reading').onchange = e => {
   const { i, k } = e.target.dataset, x = reading.claims[i], v = e.target.value; x[k] = k === 'percent' ? (v === '' ? null : Math.abs(Number(v))) : v || null; if (k === 'place') delete x.assumed; second = ''; draw();
 };
-$('use-best').onclick = () => { read(E.strongest(c, step).text); if (innerWidth < 900) document.querySelector('.desk').scrollIntoView(); };
+$('use-best').onclick = () => { read(E.strongest(c, step).text); document.querySelector('.paper').scrollIntoView({ block: 'center' }); };
 $('write').onclick = async () => {
   const b = E.strongest(c, step), at = c.id + step, box = $('written'); $('write').disabled = true; box.innerHTML = '<p class="small">Writing…</p>'; box.dataset.at = at;
   const r = await ai('write', { frame: frame(c), facts: b.rests, safest: b.text }, { pressed: true }), lines = keepSafe(c, step, r.out?.headlines);
@@ -310,7 +286,7 @@ $('write').onclick = async () => {
 const plainLines = b => [b.text, ...(b.claims.length === 1 ? b.rests.map(x => `${c.company}: ${x[0].toLowerCase()}${x.slice(1)}`) : []), ...(b.claims.length === 2 ? [b.rests.map((x, i) => i ? x[0].toLowerCase() + x.slice(1) : x.replace(/\.$/, '')).join(', but ')] : [])];
 $('retrace').onclick = runTrace;
 $('look').onclick = () => look(document.documentElement.dataset.look === 'dark' ? 'light' : 'dark');
-function look(v) { document.documentElement.dataset.look = v; $('look-name').textContent = v === 'dark' ? 'Light mode' : 'Dark mode'; try { localStorage.setItem('look', v); } catch { /* still works */ } }
+function look(v) { document.documentElement.dataset.look = v; try { localStorage.setItem('look', v); } catch { /* still works */ } }
 let seen = false, eye;
 function watch() { eye?.disconnect(); eye = new IntersectionObserver(x => { if (x[0].isIntersecting && !seen) { seen = true; runTrace(); } }, { threshold: 0.5 }); eye.observe($('stories')); }
 document.addEventListener('pointerover', e => { const s = e.target.closest?.('[data-tip]'), t = $('tip'); t.hidden = !s; if (s) { t.textContent = s.dataset.tip; const r = s.getBoundingClientRect(); t.style.left = `${Math.min(innerWidth - 250, Math.max(8, r.left - 40))}px`; t.style.top = `${Math.max(8, r.top - 46)}px`; } });

@@ -36,13 +36,21 @@ ${DATA}`, user: `Case: ${JSON.stringify(frame)}\nOrigins: ${JSON.stringify(origi
 - Make them differ: one plain, one lively, one that gives the actual amounts.
 Reply with JSON: {"headlines": string[]}`, user: `Case: ${JSON.stringify(frame)}\nFacts: ${JSON.stringify(facts)}\nA safe version: ${safest}`, temperature: 0.7, patience: 9000 }),
 
-  own: ({ headline, sources }) => ({ system: `You organise documents so that a headline can be checked. Do not judge the headline and do no sums.
-The records compare two periods, an earlier (1) and a later (2), for one or more places.
-Reply with JSON: {"company": string, "place_word": string, "places_word": string, "places": string[], "places_complete": boolean, "use": {"noun": string, "unit": string, "synonyms": string[], "is_produced": boolean}, "output": {"noun": string, "unit": string, "one": string, "synonyms": string[]} | null, "readings": [{"place": string, "what": "use"|"output", "period": 1|2, "value": number, "source": source id, "quote": string, "is_correction": boolean}], "origins": string[], "stories": [{"id": source id, "based_on": source id or origin name or null, "quote": string, "fine_print": null}]}
-- use: the main thing the headline is about, such as water, emissions, cost or complaints. is_produced is true for things given off, like emissions. output: what use could be divided by, such as cloth, parcels or customers. If any record counts such a thing, fill output in, even if the headline never mentions it. null only if no record does.
-- place_word and places_word: singular and plural, such as mill and mills. places: short names exactly as written. places_complete: true only if a source says these are all the places.
-- readings: every figure found in sources of kind "record", for use AND for output. Go through each record in turn: a record of customers, parcels or cloth gives output readings. Copy value from the text. quote is the exact text that contains it. is_correction is true only if that source says it corrects or replaces an earlier figure. Never take readings from sources of kind "story". Leave out figures that do not fit the two periods.
-- origins: short names of studies, trials or data that stories say their number came from, if they are not among the sources.
-- stories: one entry for each source of kind "story". quote is the exact words that say where the number came from.
-${DATA}`, user: `Headline: """${headline}"""\nSources: ${JSON.stringify(sources)}`, temperature: 0 }),
+  trace: ({ headline, sources }) => ({ system: `You are a source tracer. People give you a claim and some pages. You point at exact words in the pages. You do not decide whether the claim is true, and you use nothing you know from elsewhere.
+Reply with JSON: {"parts": [{"quote": string, "number": number|null, "how": "exact"|"about"|"min"|"max"|"over"|"under"}], "sources": [{"id": string, "kind": "original"|"story"|"check", "based_on": {"id": string|null, "name": string|null, "quote": string} | null, "replaced_by": {"id": string, "quote": string} | null}], "evidence": [{"part": number, "source": string, "stance": "supports"|"contradicts"|"narrower", "quote": string, "number": number|null, "before": number|null, "after": number|null, "missing": string|null}], "trail": [{"from": string, "to": string, "source": string, "quote": string}], "lines": [string]}
+- Every quote is copied letter for letter from one place in that source, 5 to 40 words, with nothing left out. The quote of a part is copied from the claim. Quotes that do not match are thrown away.
+- parts: the 1 to 4 separate things the claim says, in order. Comparisons and causes are parts of their own. number: the one figure in that part, or null.
+- sources: one entry for each source.
+  - original: the body or person that did the study, took the measurement, made the decision or gave the statement, speaking for itself on this page. A news site is never the original for someone else's finding.
+  - check: a fact check or an article that investigates the claim. story: everything else.
+  - based_on: who this page says it got the claim from. Use id if that body's own page is among the sources, otherwise name, in the shortest usual form and the same form every time. null if the page does not say. An original has null.
+  - replaced_by: only if another source says it corrects, updates or withdraws this one.
+- evidence: for each part, every source that speaks to it, the original first. part counts from 0.
+  - supports: the quote says the same thing with the same meaning, size, place, time and group.
+  - narrower: the quote backs it only for a certain group, amount, place, time, or sense, or only as a link and not a cause, and the claim leaves that out. missing: what is left out, in at most 20 plain words.
+  - contradicts: the quote cannot be true together with that part. Silence is not a contradiction.
+  - number: the figure in the quote that measures the same thing as the part. If the quote gives an earlier and a later amount instead, fill before and after. Never calculate.
+- trail: if a source says that a body named in based_on itself took the claim from somewhere else.
+- lines: 2 short sentences a careful person could say instead, only if an original backs it. Use the original's own words and figures, say who found it, and keep every limit. Otherwise [].
+${DATA}`, user: `Claim: """${headline}"""\nSources: ${JSON.stringify(sources)}`, temperature: 0, patience: 50000, longest: 28000 }),
 };

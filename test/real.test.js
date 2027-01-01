@@ -1,0 +1,53 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { cleanTrace, judge, matches, numbersIn, origins, sayInstead, setKind } from '../public/core/real.js';
+import { EXAMPLES } from '../public/core/examples.js';
+
+const S = (id, text, more) => ({ id, name: id, url: `https://${id}.example/`, from: 'link', text, ...more });
+const study = S('lab', 'We measured 200 people. Coffee drinkers slept 12% less. In 2020 they slept 400 minutes and in 2021 they slept 300 minutes.'), a = S('a', 'Coffee drinkers sleep 12% less, the Lab said on Monday.'), b = S('b', 'Coffee ruins sleep by 40%, according to A.'), claim = 'Coffee makes you sleep 12% less';
+const E = (part, source, stance, quote, more) => ({ part, source, stance, quote, ...more });
+const run = (headline, sources, out) => { const f = cleanTrace(headline, sources, out); return { f, j: judge(f) }; };
+const base = { parts: [{ quote: claim, number: 12 }], sources: [{ id: 'lab', kind: 'original' }, { id: 'a', kind: 'story', based_on: { id: 'lab', quote: 'the Lab said' } }, { id: 'b', kind: 'story', based_on: { id: 'a', quote: 'according to A' } }] };
+
+test('numbers are found in digits and in words', () => {
+  for (const [t, n] of [['fell 1,200 litres', 1200], ['eight seconds', 8], ['twenty-five', 25], ['3.5 million', 3.5e6], ['halved', 50], ['18%', 18]]) assert.ok(numbersIn(t).includes(n), t);
+  assert.ok(matches(18, 'exact', 18.2)); assert.ok(!matches(18, 'exact', 18.6)); assert.ok(matches(18.5, 'exact', 18.5)); assert.ok(matches(20, 'about', 18.5)); assert.ok(!matches(20, 'over', 20)); assert.ok(matches(20, 'min', 20)); assert.ok(matches(20, 'under', 19));
+});
+test('only an original makes a claim backed', () => {
+  const back = [E(0, 'lab', 'supports', 'Coffee drinkers slept 12% less', { number: 12 })], tell = [E(0, 'a', 'supports', 'Coffee drinkers sleep 12% less', { number: 12 })];
+  assert.equal(run(claim, [study, a], { ...base, evidence: back }).j.overall, 'backed'); assert.equal(run(claim, [study, a], { ...base, evidence: tell }).j.overall, 'repeated'); assert.equal(run(claim, [study, a], base).j.overall, 'none');
+  assert.equal(run(claim, [study], { ...base, evidence: [...back, E(0, 'lab', 'contradicts', 'We measured 200 people.')] }).j.overall, 'split');
+});
+test('code does the comparing, whatever the AI calls it', () => {
+  const r = run('Coffee ruins sleep by 40%', [study], { parts: [{ quote: 'Coffee ruins sleep by 40%', number: 40 }], sources: base.sources, evidence: [E(0, 'lab', 'supports', 'Coffee drinkers slept 12% less', { number: 12 })] });
+  assert.equal(r.j.overall, 'against'); assert.match(r.j.parts[0].proof[0].note, /40\. This says 12/);
+  const sum = { before: 400, after: 300 }, q = 'In 2020 they slept 400 minutes and in 2021 they slept 300 minutes.', go = n => run(`Sleep fell ${n}%`, [study], { parts: [{ quote: `Sleep fell ${n}%`, number: n }], sources: base.sources, evidence: [E(0, 'lab', 'supports', q, sum)] }).j.overall;
+  assert.equal(go(25), 'backed'); assert.equal(go(33), 'against');
+  assert.equal(run(claim, [study], { ...base, evidence: [E(0, 'lab', 'supports', 'We measured 200 people.')] }).j.overall, 'none'); // backs the words, gives no figure
+});
+test('invented quotes, numbers and sources are thrown out', () => {
+  const { f, j } = run(claim, [study, a], { ...base, evidence: [E(0, 'lab', 'supports', 'Coffee drinkers slept 12% less than everyone'), E(0, 'zzz', 'supports', 'Coffee drinkers slept 12% less'), E(7, 'lab', 'supports', 'Coffee drinkers slept 12% less'), E(0, 'lab', 'proves', 'Coffee drinkers slept 12% less')], trail: [{ from: 'Lab', to: 'Nobody', source: 'a', quote: 'not there' }] });
+  assert.equal(j.overall, 'none'); assert.equal(f.dropped, 4); assert.equal(f.trail.length, 0);
+  for (const junk of [null, 7, {}, { parts: 'x', evidence: [null, 3], sources: [null] }]) assert.equal(run(claim, [study], junk).j.overall, 'none');
+});
+test('a story that names its source cannot pass as the original', () => {
+  const { f } = run(claim, [a], { ...base, sources: [{ id: 'a', kind: 'original', based_on: { name: 'Lab', quote: 'the Lab said' } }], evidence: [E(0, 'a', 'supports', 'Coffee drinkers sleep 12% less')] }); assert.equal(f.sources[0].kind, 'story'); assert.equal(judge(f).overall, 'repeated'); assert.equal(judge(f).missing[0].name, 'Lab');
+});
+test('copies lead back to one starting point, and loops end', () => {
+  assert.equal(run(claim, [study, a, b], base).j.roots.length, 1);
+  const loop = { sources: [S('a', 'says b'), S('b', 'says a')].map(s => ({ ...s, kind: 'story', link: { to: s.id === 'a' ? 'b' : 'a', quote: 'says' } })), trail: [] }; assert.ok(origins(loop).roots.length >= 1);
+  const far = { sources: [{ id: 'a', name: 'a', kind: 'story', link: { to: 'X', quote: '' } }], trail: [{ from: 'X', to: 'Y' }, { from: 'Y', to: 'X' }] }; assert.equal(origins(far).roots[0].name, 'Y');
+});
+test('a withdrawn original no longer counts', () => {
+  const fix = S('fix', 'Correction: our sleep figure of 12% was wrong and is withdrawn.'), r = run(claim, [study, fix], { ...base, sources: [{ id: 'lab', kind: 'original', replaced_by: { id: 'fix', quote: 'our sleep figure of 12% was wrong' } }, { id: 'fix', kind: 'original' }], evidence: [E(0, 'lab', 'supports', 'Coffee drinkers slept 12% less')] }); assert.equal(r.j.overall, 'none');
+});
+test('figures the AI skipped are shown as unchecked', () => { const r = run('Sleep fell 12% for 3 million people', [study], { ...base, parts: [{ quote: 'Sleep fell 12%', number: 12 }], evidence: [E(0, 'lab', 'supports', 'Coffee drinkers slept 12% less')] }); assert.ok(r.j.parts.some(p => p.skipped && p.quote === '3 million')); assert.notEqual(r.j.overall, 'backed'); });
+test('suggested lines keep to the original words and numbers', () => {
+  const lines = ['Coffee drinkers slept 12% less, says the lab.', 'Coffee drinkers slept 13% less, says the lab.', 'Coffee drinkers slept 12% less because caffeine poisons brains.'], { f } = run(claim, [study], { ...base, evidence: [E(0, 'lab', 'supports', 'Coffee drinkers slept 12% less')], lines });
+  assert.deepEqual(f.lines, [lines[0]]); assert.equal(run(claim, [a], { ...base, evidence: [E(0, 'a', 'supports', 'Coffee drinkers sleep 12% less')], lines }).f.lines.length, 0);
+});
+test('pasted text is never presented as a checked page', () => { const r = run(claim, [{ ...study, url: null, from: 'paste' }], { ...base, evidence: [E(0, 'lab', 'supports', 'Coffee drinkers slept 12% less')] }); assert.equal(r.j.parts[0].pasted, true); });
+test('a reader can correct a source, and it shows', () => { const { f } = run(claim, [study], { ...base, evidence: [E(0, 'lab', 'supports', 'Coffee drinkers slept 12% less')] }), g = setKind(f, 'lab', 'story'); assert.equal(judge(g).overall, 'repeated'); assert.equal(g.sources[0].byReader, true); assert.equal(setKind(f, 'lab', 'king'), f); });
+test('the two real examples', () => {
+  const [x, y] = [EXAMPLES.bacon.file, EXAMPLES.goldfish.file]; assert.equal(x.dropped + y.dropped, 0); assert.deepEqual(judge(x).parts.map(p => p.verdict), ['narrow', 'against']); assert.equal(sayInstead(x).ai, true);
+  assert.deepEqual(judge(y).parts.map(p => p.verdict), ['doubt', 'repeated']); assert.equal(judge(y).roots.length, 1); assert.match(sayInstead(y).text, /^4 stories take this from Microsoft, which took it from Statistic Brain/);
+});

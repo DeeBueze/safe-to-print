@@ -1,5 +1,5 @@
 // Everything the AI returns passes through here before it is used.
-import { check, groupBy } from './engine.js';
+import { check } from './engine.js';
 import { loose, readHeadline } from './reader.js';
 
 const text = (v, n = 200) => typeof v === 'string' ? v.trim().slice(0, n) : '';
@@ -56,42 +56,5 @@ export function keepSafe(c, step, lines) {
   });
 }
 
-// ---------- a case built from pasted text ----------
-const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const slug = (s, i) => `${s.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'p'}${i}`;
-// sources: [{ name, text, kind }]. The person says which are original records. Only
-// those can supply readings, and every reading must be quoted from its source.
-export function buildCase(headline, sources, out) {
-  const fail = m => { throw new Error(m); };
-  const places = (Array.isArray(out?.places) ? out.places : []).map(p => text(p, 40)).filter(Boolean).slice(0, 5).map((name, i) => ({ id: slug(name, i), name, words: esc(name) }));
-  if (!places.length) fail('I could not find which places the records describe.');
-  const words = (list, noun) => [...new Set([noun, ...(Array.isArray(list) ? list : [])].map(w => text(w, 30)).filter(Boolean))].map(esc).join('|');
-  const use = { noun: text(out.use?.noun, 30) || 'the amount', unit: text(out.use?.unit, 20) || 'units' }; use.words = words(out.use?.synonyms, use.noun); use.made = out.use?.is_produced === true;
-  const output = { noun: text(out.output?.noun, 30) || 'output', unit: text(out.output?.unit, 20) || 'units', one: text(out.output?.one, 20) || 'unit' }; output.words = words(out.output?.synonyms, output.noun);
-  const docs = sources.map((s, i) => ({ id: `s${i + 1}`, name: s.name, words: esc(s.name), text: s.text, kind: s.kind === 'record' ? 'record' : 'story', at: 0 }));
-  const readings = [], dropped = [], clashes = [];
-  (Array.isArray(out.readings) ? out.readings : []).slice(0, 60).forEach((r, i) => {
-    const doc = docs.find(d => d.id === r.source), place = places.find(p => p.name.toLowerCase() === text(r.place, 40).toLowerCase()), value = n(r.value), quote = text(r.quote, 300);
-    const good = doc?.kind === 'record' && place && ['use', 'output'].includes(r.what) && [1, 2].includes(Number(r.period)) && value !== null && value >= 0 && quote && doc.text.includes(quote) && hasNumber(quote, value);
-    if (good) readings.push({ id: `r${i}`, place: place.id, what: r.what, period: r.period - 1, value, doc: doc.id, at: 0, fix: r.is_correction === true });
-    else if (doc?.kind === 'record') dropped.push(`${value ?? '?'} (${doc.name})`);
-  });
-  // Two records for one box: a stated correction wins. Otherwise neither is used.
-  const keep = [];
-  for (const [, g] of groupBy(readings, r => `${r.place}|${r.what}|${r.period}`)) {
-    const values = new Set(g.map(r => r.value)), fixes = g.filter(r => r.fix);
-    if (values.size === 1) keep.push(g[0]);
-    else if (new Set(fixes.map(r => r.value)).size === 1) { const old = g.filter(r => !r.fix); keep.push(old[0], { ...fixes[0], replaces: old[0].id }); }
-    else clashes.push(`${places.find(p => p.id === g[0].place).name}, ${g[0].what === 'use' ? use.noun : output.noun}, period ${g[0].period + 1}: ${[...values].join(' or ')}`);
-  }
-  if (!keep.length) fail('I found no figures in the original records. Mark at least one source as an original record and include its numbers for two periods.');
-  const origins = (Array.isArray(out.origins) ? out.origins : []).map((o, i) => ({ id: `o${i + 1}`, name: text(o, 60) })).filter(o => o.name).slice(0, 6).map(o => ({ ...o, words: esc(o.name) }));
-  const c = { id: 'own', company: text(out.company, 40) || 'The company', placeWord: text(out.place_word, 20) || 'site', placesWord: text(out.places_word, 20) || 'sites', length: 'the two periods in your records', open: out.places_complete !== true, places, use, output, headline,
-    steps: [{ at: 0, name: 'Now', title: 'Your story', news: 'Checked against the records you pasted.' }], readings: keep, docs, origins, tries: [headline], warnings: [
-      ...clashes.map(x => `Two records disagree, so neither is used. ${x}.`), ...docs.filter(d => d.kind === 'record' && /\d/.test(d.text) && !readings.some(r => r.doc === d.id)).map(d => `I did not use any figure from “${d.name}”. Check whether it matters.`), ...(dropped.length ? [`Left out because I could not match them to a place, a period and a quote: ${dropped.slice(0, 5).join(', ')}.`] : [])] };
-  const back = new Map([...docs.map(d => [d.id, d.id]), ...origins.map(o => [o.name.toLowerCase(), o.id])]);
-  c.trace = cleanStories(c, { stories: (Array.isArray(out.stories) ? out.stories : []).map(s => ({ ...s, based_on: back.get(String(s.based_on).toLowerCase()) })) }) || { links: {}, small: {} };
-  return c;
-}
 // The small description of a case that the AI is given.
 export const frame = c => ({ company: c.company, place_word: c.placeWord, places: c.places.map(p => ({ id: p.id, name: p.name })), use: { noun: c.use.noun, unit: c.use.unit }, output: { noun: c.output.noun, unit: c.output.unit } });

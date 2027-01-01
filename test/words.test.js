@@ -1,8 +1,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { CASES } from '../public/core/cases.js';
-import { check, strongest } from '../public/core/engine.js';
+import { check } from '../public/core/engine.js';
 import { readHeadline } from '../public/core/reader.js';
-import { buildCase, cleanReading, cleanStories, keepSafe } from '../public/core/guard.js';
+import { cleanReading, cleanStories, keepSafe } from '../public/core/guard.js';
 import { AWKWARD, LETTER } from '../bench/awkward.js';
 const r = CASES.riverloom, v = (t, step = 2) => check(r, step, readHeadline(r, t)).verdict;
 
@@ -36,17 +36,4 @@ test('a story link needs a real quote and a real target', () => {
   const t = cleanStories(r, { stories: [{ id: 'press', based_on: 'pilot', quote: 'comes from the East mill pilot', fine_print: { measure: 'rate', place: 'east' } }, { id: 'weft', based_on: 'press', quote: 'made up words' }, { id: 'valley', based_on: 'nowhere', quote: 'The Daily Weft reports' }, { id: 'letter', based_on: 'letter', quote: 'says' }] });
   assert.deepEqual(t.links, { press: 'pilot', weft: null, valley: null, bulletin: null, letter: null }); assert.deepEqual(t.small, { press: { measure: 'rate', place: 'east' } });
   assert.equal(cleanStories(r, { stories: 'x' }), null);
-});
-
-const sources = [{ name: 'Blog', kind: 'story', text: 'Lumo cut waste by 30%, its spring trial shows.' }, { name: 'Harbour log', kind: 'record', text: 'Harbour waste: March 200 kg, April 210 kg.' }, { name: 'Fix', kind: 'record', text: 'Correction: Harbour waste in April was 220 kg, not 210.' }];
-const out = (readings, more) => ({ company: 'Lumo', place_word: 'café', places_word: 'cafés', places: ['Harbour'], places_complete: true, use: { noun: 'waste', unit: 'kg' }, output: null, readings, origins: ['spring trial'], stories: [{ id: 's1', based_on: 'spring trial', quote: 'its spring trial shows' }], ...more });
-const march = { place: 'Harbour', what: 'use', period: 1, value: 200, source: 's2', quote: 'March 200 kg' }, april = { ...march, period: 2, value: 210, quote: 'April 210 kg' }, fix = { ...april, value: 220, source: 's3', quote: 'April was 220 kg', is_correction: true };
-test('a pasted story is built only from quoted figures in original records', () => {
-  const c = buildCase('Lumo cut waste by 30%', sources, out([march, april, fix]));
-  assert.equal(check(c, 0, readHeadline(c, 'Lumo cut waste by 30%')).verdict, 'wrong'); assert.equal(check(c, 0, readHeadline(c, 'Lumo waste rose 10%')).verdict, 'true'); assert.equal(c.trace.links.s1, 'o1');
-  const clash = buildCase('x', sources, out([march, april, { ...fix, is_correction: false }])); assert.match(clash.warnings[0], /disagree/); assert.equal(check(clash, 0, readHeadline(clash, 'Lumo waste rose 10%')).verdict, 'unknown');
-  const food = buildCase('x', sources, out([march, april], { use: { noun: 'food waste', unit: 'kg' } })), line = strongest(food, 0).text; assert.match(line, /food waste/); assert.equal(check(food, 0, readHeadline(food, line)).verdict, 'true', line);
-  const skipped = buildCase('x', sources, out([march, april])); assert.match(skipped.warnings.join(), /any figure from “Fix”/);
-  const bad = buildCase('x', sources, out([march, { ...april, value: 999 }])); assert.equal(bad.readings.length, 1); assert.match(bad.warnings.join(), /999/);
-  assert.throws(() => buildCase('x', sources, out([{ ...march, source: 's1', quote: 'cut waste by 30%', value: 30 }])), /no figures/); assert.throws(() => buildCase('x', sources, {}), /places/);
 });

@@ -18,8 +18,8 @@ test('limits, memory and the key', async t => {
   let calls = 0; const fake = createServer((q, s) => { calls++; s.setHeader('content-type', 'application/json'); s.end(JSON.stringify({ choices: [{ message: { content: '{"claims":[]}' } }] })); }).listen(3913); t.after(() => fake.close());
   const swap = `data:text/javascript,const f=globalThis.fetch;globalThis.fetch=(u,o)=>f(String(u).includes('openai')?'http://localhost:3913':u,o)`;
   const p = spawn('node', ['--import', swap, 'server/server.js'], { env: { ...env, PORT: 3912, OPENAI_API_KEY: 'secret-key', AI_CALLS_PER_VISITOR_HOUR: 2 } }); t.after(() => p.kill()); const u = 'http://localhost:3912'; await wait(u);
-  const ask = (headline, own) => post(`${u}/api/headline`, { frame, headline, own });
+  const ask = headline => post(`${u}/api/headline`, { frame, headline });
   assert.equal((await ask('a')).status, 200); assert.equal((await ask('a')).status, 200); assert.equal(calls, 1); // the second came from memory
-  assert.equal((await ask('b', true)).status, 200); assert.equal((await ask('b', true)).status, 429); assert.equal(calls, 2); // pasted stories are not kept
+  assert.equal((await ask('b')).status, 200); assert.equal((await ask('c')).status, 429); assert.equal(calls, 2);
   const h = await (await fetch(`${u}/api/health`)).text(); assert.ok(!h.includes('secret-key')); assert.match(h, /"live":true/);
 });

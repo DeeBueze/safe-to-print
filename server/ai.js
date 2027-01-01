@@ -13,9 +13,9 @@ const env = name => (process.env[name] || '').trim().replace(/^(["'])(.*)\1$/, '
 // turns out not to accept them.
 const GEMINI = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
 const SERVICES = [
-  { name: 'OpenAI', key: 'OPENAI_API_KEY', model: () => env('OPENAI_MODEL') || 'gpt-5.4-mini', url: 'https://api.openai.com/v1/chat/completions', extras: { max_completion_tokens: 3000, reasoning_effort: 'none' } },
+  { name: 'OpenAI', key: 'OPENAI_API_KEY', model: () => env('OPENAI_MODEL') || 'gpt-5.4-mini', url: 'https://api.openai.com/v1/chat/completions', extras: { max_completion_tokens: 6000, reasoning_effort: 'none' } },
   ...GEMINI.map((id, i) => ({ name: 'Gemini', key: 'GEMINI_API_KEY', model: () => (!i && env('GEMINI_MODEL')) || id, url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', extras: { reasoning_effort: 'low' } })),
-  { name: 'Mistral', key: 'MISTRAL_API_KEY', model: () => env('MISTRAL_MODEL') || 'mistral-medium-latest', url: 'https://api.mistral.ai/v1/chat/completions', extras: { max_tokens: 3000 } },
+  { name: 'Mistral', key: 'MISTRAL_API_KEY', model: () => env('MISTRAL_MODEL') || 'mistral-medium-latest', url: 'https://api.mistral.ai/v1/chat/completions', extras: { max_tokens: 6000 } },
 ].map(s => ({ ...s, downUntil: 0, busyUntil: 0, plain: false, problem: '' }));
 
 const withKey = () => SERVICES.filter(s => env(s.key));
@@ -24,14 +24,14 @@ const ready = () => { const now = Date.now(); return withKey().filter(s => now >
 export const troubles = () => withKey().filter(s => s.problem).map(s => `${s.name}: ${s.problem} (${s.model()})`).join('; ');
 export const problems = () => withKey().map(s => `${s.name}: ${s.problem || 'not tried yet'} (${s.model()})`).join('; ') || 'no AI key is set';
 
-async function ask(s, messages, { json, temperature, left = 12000 }) {
+async function ask(s, messages, { json, temperature, left = 12000, longest = 15000 }) {
   const body = { model: s.model(), messages };
   if (!s.plain) Object.assign(body, s.extras, json && { response_format: { type: 'json_object' } }, s.name !== 'OpenAI' && { temperature });
   const res = await fetch(s.url, {
-    method: 'POST', signal: AbortSignal.timeout(Math.max(500, Math.min(15000, left))),
+    method: 'POST', signal: AbortSignal.timeout(Math.max(500, Math.min(longest, left))),
     headers: { 'content-type': 'application/json', authorization: `Bearer ${env(s.key)}` }, body: JSON.stringify(body),
   });
-  if (res.status === 400 && !s.plain) { s.plain = true; return ask(s, messages, { json, temperature, left }); }
+  if (res.status === 400 && !s.plain) { s.plain = true; return ask(s, messages, { json, temperature, left, longest }); }
   if (!res.ok) throw Object.assign(new Error(`answered ${res.status}`), { status: res.status });
   const c = (await res.json()).choices[0].message.content;
   const text = typeof c === 'string' ? c : c.filter(x => x.type === 'text').map(x => x.text).join('');
@@ -43,7 +43,7 @@ async function ask(s, messages, { json, temperature, left = 12000 }) {
 const ROUNDS = [0, 1200, 3000], GIVE_UP = 20000;
 const KEY_TROUBLE = [401, 402, 403], MODEL_TROUBLE = [400, 404];
 
-export async function chat(system, user, { json = true, temperature = 0.2, patience = GIVE_UP } = {}) {
+export async function chat(system, user, { json = true, temperature = 0.2, patience = GIVE_UP, longest } = {}) {
   const messages = [{ role: 'system', content: system }, { role: 'user', content: user }], began = Date.now();
   const left = () => patience - (Date.now() - began);
   for (const wait of ROUNDS) {
@@ -52,7 +52,7 @@ export async function chat(system, user, { json = true, temperature = 0.2, patie
     if (wait) await new Promise(r => setTimeout(r, wait));
     for (const s of round) for (let go = 1; go <= 2; go++) {
       if (left() <= 0 || Date.now() < s.downUntil) break;
-      try { const out = await ask(s, messages, { json, temperature, left: left() }); s.problem = ''; s.busyUntil = 0; return out; } catch (e) {
+      try { const out = await ask(s, messages, { json, temperature, left: left(), longest }); s.problem = ''; s.busyUntil = 0; return out; } catch (e) {
         const garbled = e instanceof SyntaxError;
         if (garbled && go === 1) continue;
         s.problem = e.status ? e.message : garbled ? 'sent a garbled reply' : 'did not respond';

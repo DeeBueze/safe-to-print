@@ -125,7 +125,7 @@ const COMMON = new Set('about above after again against agency all along also am
 const words = s => norm(s).match(/[a-z]{4,}/g) || [], stem = w => w.replace(/(ing|ed|en|es|s|er|ly|al)$/, '').slice(0, 5);
 function cleanLines(file, sources, lines) {
   const by = new Map(file.sources.map(s => [s.id, s])), v = judge(file);
-  const good = v.parts.filter(p => p.firstHand && ['backed', 'narrow'].includes(p.verdict)).flatMap(p => p.proof.filter(e => by.get(e.s).kind === 'original'));
+  const good = v.parts.filter(p => p.firstHand && ['backed', 'narrow', 'against'].includes(p.verdict)).flatMap(p => p.proof.filter(e => by.get(e.s).kind === 'original'));
   if (!good.length) return [];
   const support = good.map(e => e.quote).join(' '), allowed = numbersIn(support), known = new Set(words(`${support} ${good.map(e => by.get(e.s).name).join(' ')} ${v.parts.filter(p => ['backed', 'narrow'].includes(p.verdict)).map(p => p.quote).join(' ')}`).map(stem));
   return lines.map(l => str(l, 220)).filter(l => l.length > 15 && numbersIn(l).every(x => allowed.some(y => same(x, y))) && words(l).every(w => COMMON.has(w) || known.has(stem(w)))).slice(0, 2);
@@ -133,7 +133,7 @@ function cleanLines(file, sources, lines) {
 const many = (n, one) => `${n} ${n === 1 ? one : one === 'story' ? 'stories' : `${one}s`}`;
 export function sayInstead(file) {
   const v = judge(file), by = new Map(file.sources.map(s => [s.id, s]));
-  if (file.lines?.length && v.parts.some(p => p.firstHand && ['backed', 'narrow'].includes(p.verdict))) return { text: file.lines[0], ai: true };
+  if (file.lines?.length && v.parts.some(p => p.firstHand && ['backed', 'narrow', 'against'].includes(p.verdict))) return { text: file.lines[0], ai: true };
   for (const p of v.parts) { const e = p.proof[0]; if (e && p.firstHand) return { text: `${by.get(e.s).name}: “${e.quote}”`, ai: false }; }
   const top = [...v.missing].sort((a, b) => b.stories - a.stories)[0], against = v.parts.some(p => p.verdict === 'doubt');
   if (top) return { text: `${many(top.stories, 'story')} ${top.stories === 1 ? 'takes' : 'take'} this from ${top.via ? `${top.via}, which took it from ${top.name}` : top.name}${against ? ', and another report disputes it' : ''}. I have not seen the original.`, ai: false };
